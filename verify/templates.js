@@ -670,7 +670,10 @@ const VIDEOS = {
   'Виключення і RAII':[V('Back to Basics: Exceptions — Klaus Iglberger, CppCon 2020', '0ojB8c0xUd8'), V('Back to Basics: Exception Handling and Exception Safety — Ben Saks, CppCon 2019', 'W6jZKibuJpU'), V('Back to Basics: RAII in C++ — Andre Kostur, CppCon 2022', 'Rfu06XAhx90')],
   'Контейнери й ітератори':[V('Back to Basics: Iterators in C++ — Nicolai Josuttis, CppCon 2023', '26aW6aBVpk0'), V('Back to Basics: Classic STL — Bob Steagall, CppCon 2021', 'tXUXl_RzkAk'), V('Back to Basics: Almost Always Vector — Kevin Carpenter, CppCon 2024', 'VRGRTvfOxb4')],
   'Алгоритми STL (лаба 10)':[V('Back to Basics: (Range) Algorithms in C++ — Klaus Iglberger, CppCon 2023', 'eJCA2fynzME'), V('Back to Basics: Classic STL — Bob Steagall, CppCon 2021', 'tXUXl_RzkAk')],
-  'Ranges і concepts':[V('Back to Basics: C++ Ranges — Mike Shah, CppCon 2025', 'Q434UHWRzI0'), V('Back to Basics: Concepts in C++ — Nicolai Josuttis, CppCon 2024', 'jzwqTi7n-rg')],
+  'Ranges, модулі, рефлексія':[V('Back to Basics: C++ Ranges — Mike Shah, CppCon 2025', 'Q434UHWRzI0')],
+  'Концепції':[V('Back to Basics: Concepts in C++ — Nicolai Josuttis, CppCon 2024', 'jzwqTi7n-rg')],
+  'Спеціалізація та перевантаження шаблонів':[V('Back to Basics: Templates in C++ — Nicolai Josuttis, CppCon 2022', 'HqsEHG0QJXU'), V('Back To Basics: Overload Resolution — CppCon 2021', 'b5Kbzgx1w9A')],
+  'Віртуальні функції та vtable':[V('Back to Basics: Object-Oriented Programming in C++ — Amir Kirsh, CppCon 2022', '_go74QpFPAw'), V('Back to Basics: Object-Oriented Programming in C++ — Andreas Fertig, CppCon 2024', 'SuubuqI4gVA')],
 };
 
 function build(t, seed) {

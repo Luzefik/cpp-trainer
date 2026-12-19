@@ -1,205 +1,377 @@
 [
-{
-"id": "t-midterm",
-"format": "midterm",
-"level": 2,
-"qids": [
-"q40",
-"q41",
-"q42",
-"q43",
-"q44",
-"q45",
-"q46",
-"q47",
-"q48",
-"q49"
-],
-"status": "verified",
-"title": "Мідтерм: розбір типових помилок",
-"topic": "Мідтерм: типові помилки",
-"createdAt": "2026-12-02T14:40:00.000Z"
-},
-{
-"id": "t-types",
-"format": "topic",
-"level": 2,
-"qids": [
-"q02",
-"q09",
-"q10"
-],
-"status": "verified",
-"title": "Тест: Фундаментальні типи та перетворення",
-"topic": "Фундаментальні типи та перетворення",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-refs",
-"format": "topic",
-"level": 2,
-"qids": [
-"q03",
-"q13",
-"q14"
-],
-"status": "verified",
-"title": "Тест: Посилання, переміщення, forwarding",
-"topic": "Посилання, переміщення, forwarding",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-init",
-"format": "topic",
-"level": 2,
-"qids": [
-"q04",
-"q15",
-"q16"
-],
-"status": "verified",
-"title": "Тест: Ініціалізація: агрегати, звуження",
-"topic": "Ініціалізація: агрегати, звуження",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-overload",
-"format": "topic",
-"level": 2,
-"qids": [
-"q05",
-"q17",
-"q18"
-],
-"status": "verified",
-"title": "Тест: Перевантаження та constexpr",
-"topic": "Перевантаження та constexpr",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-prep",
-"format": "topic",
-"level": 2,
-"qids": [
-"q08",
-"q23",
-"q24"
-],
-"status": "verified",
-"title": "Тест: Препроцесор",
-"topic": "Препроцесор",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-classes",
-"format": "topic",
-"level": 2,
-"qids": [
-"q01",
-"q11",
-"q12"
-],
-"status": "verified",
-"title": "Тест: Класи та час життя",
-"topic": "Класи та час життя",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-dynmem",
-"format": "topic",
-"level": 2,
-"qids": [
-"q06",
-"q19",
-"q20"
-],
-"status": "verified",
-"title": "Тест: Динамічна пам'ять і розумні вказівники",
-"topic": "Динамічна пам'ять і розумні вказівники",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-optional",
-"format": "topic",
-"level": 2,
-"qids": [
-"q07",
-"q21",
-"q22"
-],
-"status": "verified",
-"title": "Тест: my_optional (лаби 3–4)",
-"topic": "my_optional (лаби 3–4)",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-poly",
-"format": "topic",
-"level": 2,
-"qids": [
-"q37",
-"q38",
-"q39"
-],
-"status": "verified",
-"title": "Тест: Успадкування й поліморфізм",
-"topic": "Успадкування й поліморфізм",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-templates",
-"format": "topic",
-"level": 2,
-"qids": [
-"q25",
-"q26",
-"q27"
-],
-"status": "verified",
-"title": "Тест: Шаблони",
-"topic": "Шаблони",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-except",
-"format": "topic",
-"level": 2,
-"qids": [
-"q28",
-"q29",
-"q30"
-],
-"status": "verified",
-"title": "Тест: Виключення і RAII",
-"topic": "Виключення і RAII",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-containers",
-"format": "topic",
-"level": 2,
-"qids": [
-"q31",
-"q32",
-"q33"
-],
-"status": "verified",
-"title": "Тест: Контейнери й ітератори",
-"topic": "Контейнери й ітератори",
-"createdAt": "2026-12-02T12:00:48.409Z"
-},
-{
-"id": "t-algo",
-"format": "topic",
-"level": 2,
-"qids": [
-"q34",
-"q35",
-"q36"
-],
-"status": "verified",
-"title": "Тест: Алгоритми STL (лаба 10)",
-"topic": "Алгоритми STL (лаба 10)",
-"createdAt": "2026-12-02T12:00:48.409Z"
-}
+ {
+  "id": "t-exam1",
+  "format": "exam",
+  "level": 2,
+  "qids": [
+   "q50",
+   "q51",
+   "q52",
+   "q53",
+   "q54",
+   "q55",
+   "q56",
+   "q57",
+   "q58",
+   "q59"
+  ],
+  "status": "verified",
+  "title": "Варіант 1 · рівень 2",
+  "topic": "Іспит",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-exam2",
+  "format": "exam",
+  "level": 3,
+  "qids": [
+   "q60",
+   "q61",
+   "q62",
+   "q63",
+   "q64",
+   "q65",
+   "q66",
+   "q67",
+   "q68",
+   "q69"
+  ],
+  "status": "verified",
+  "title": "Варіант 2 · рівень 3",
+  "topic": "Іспит",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-midterm",
+  "format": "midterm",
+  "level": 2,
+  "qids": [
+   "q40",
+   "q41",
+   "q42",
+   "q43",
+   "q44",
+   "q45",
+   "q46",
+   "q47",
+   "q48",
+   "q49"
+  ],
+  "status": "verified",
+  "title": "Мідтерм: розбір типових помилок",
+  "topic": "Мідтерм: типові помилки",
+  "createdAt": "2026-12-02T14:40:00.000Z"
+ },
+ {
+  "id": "t-types",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q02",
+   "q09",
+   "q10"
+  ],
+  "status": "verified",
+  "title": "Тест: Фундаментальні типи та перетворення",
+  "topic": "Фундаментальні типи та перетворення",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-refs",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q03",
+   "q13",
+   "q14"
+  ],
+  "status": "verified",
+  "title": "Тест: Посилання, переміщення, forwarding",
+  "topic": "Посилання, переміщення, forwarding",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-init",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q04",
+   "q15",
+   "q16"
+  ],
+  "status": "verified",
+  "title": "Тест: Ініціалізація: агрегати, звуження",
+  "topic": "Ініціалізація: агрегати, звуження",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-overload",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q05",
+   "q17",
+   "q18"
+  ],
+  "status": "verified",
+  "title": "Тест: Перевантаження та constexpr",
+  "topic": "Перевантаження та constexpr",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-prep",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q08",
+   "q23",
+   "q24"
+  ],
+  "status": "verified",
+  "title": "Тест: Препроцесор",
+  "topic": "Препроцесор",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-classes",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q01",
+   "q11",
+   "q12"
+  ],
+  "status": "verified",
+  "title": "Тест: Класи та час життя",
+  "topic": "Класи та час життя",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-dynmem",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q06",
+   "q19",
+   "q20"
+  ],
+  "status": "verified",
+  "title": "Тест: Динамічна пам'ять і розумні вказівники",
+  "topic": "Динамічна пам'ять і розумні вказівники",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-optional",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q07",
+   "q21",
+   "q22"
+  ],
+  "status": "verified",
+  "title": "Тест: my_optional (лаби 3–4)",
+  "topic": "my_optional (лаби 3–4)",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-poly",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q37",
+   "q38",
+   "q39"
+  ],
+  "status": "verified",
+  "title": "Тест: Успадкування й поліморфізм",
+  "topic": "Успадкування й поліморфізм",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-templates",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q25",
+   "q26",
+   "q27"
+  ],
+  "status": "verified",
+  "title": "Тест: Шаблони",
+  "topic": "Шаблони",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-except",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q28",
+   "q29",
+   "q30"
+  ],
+  "status": "verified",
+  "title": "Тест: Виключення і RAII",
+  "topic": "Виключення і RAII",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-containers",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q31",
+   "q32",
+   "q33"
+  ],
+  "status": "verified",
+  "title": "Тест: Контейнери й ітератори",
+  "topic": "Контейнери й ітератори",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-algo",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q34",
+   "q35",
+   "q36"
+  ],
+  "status": "verified",
+  "title": "Тест: Алгоритми STL (лаба 10)",
+  "topic": "Алгоритми STL (лаба 10)",
+  "createdAt": "2026-12-02T12:00:48.409Z"
+ },
+ {
+  "id": "t-xtemplates",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q50",
+   "q60"
+  ],
+  "status": "verified",
+  "title": "Завдання у форматі іспиту: Шаблони",
+  "topic": "Шаблони",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-xspec",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q51",
+   "q61"
+  ],
+  "status": "verified",
+  "title": "Завдання у форматі іспиту: Спеціалізація та перевантаження шаблонів",
+  "topic": "Спеціалізація та перевантаження шаблонів",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-xconcepts",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q52",
+   "q62"
+  ],
+  "status": "verified",
+  "title": "Завдання у форматі іспиту: Концепції",
+  "topic": "Концепції",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-xpoly",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q53",
+   "q63"
+  ],
+  "status": "verified",
+  "title": "Завдання у форматі іспиту: Успадкування й поліморфізм",
+  "topic": "Успадкування й поліморфізм",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-xvirtual",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q54",
+   "q64"
+  ],
+  "status": "verified",
+  "title": "Завдання у форматі іспиту: Віртуальні функції та vtable",
+  "topic": "Віртуальні функції та vtable",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-xclasses",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q55",
+   "q65"
+  ],
+  "status": "verified",
+  "title": "Завдання у форматі іспиту: Класи та час життя",
+  "topic": "Класи та час життя",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-xdynmem",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q56",
+   "q66"
+  ],
+  "status": "verified",
+  "title": "Завдання у форматі іспиту: Динамічна пам'ять і розумні вказівники",
+  "topic": "Динамічна пам'ять і розумні вказівники",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-xvocab",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q57",
+   "q67"
+  ],
+  "status": "verified",
+  "title": "Завдання у форматі іспиту: Словникові типи",
+  "topic": "Словникові типи",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-xcontainers",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q58",
+   "q68"
+  ],
+  "status": "verified",
+  "title": "Завдання у форматі іспиту: Контейнери й ітератори",
+  "topic": "Контейнери й ітератори",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-xmodern",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q59",
+   "q69"
+  ],
+  "status": "verified",
+  "title": "Завдання у форматі іспиту: Ranges, модулі, рефлексія",
+  "topic": "Ranges, модулі, рефлексія",
+  "createdAt": "2026-12-19T18:00:00.000Z"
+ }
 ]

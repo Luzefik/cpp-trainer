@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {execFileSync, spawnSync} from 'node:child_process';
+import {execFileSync, execFile} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -23,37 +23,52 @@ const items = src.split(/^=== /m).filter(s => s.trim()).map(block => {
   return q;
 });
 
-const run = (cmd, args) => spawnSync(cmd, args, {encoding: 'utf8'});
+// Не більше JOBS процесів одночасно.
+const JOBS = +process.env.JOBS || 6, waitq = [];
+let active = 0;
+async function run(cmd, args) {
+  if (active < JOBS) active++; else await new Promise(r => waitq.push(r));
+  const r = await new Promise(res => execFile(cmd, args, {encoding: 'utf8', timeout: 120000}, (e, stdout, stderr) => res({status: e ? (typeof e.code === 'number' ? e.code : 1) : 0, stdout, stderr})));
+  const n = waitq.shift(); if (n) n(); else active--;
+  return r;
+}
 let fail = 0;
-for (const q of items.filter(q => !onlyIds || onlyIds.has(q.id))) {
+async function check(q) {
   const std = '-std=' + (q.std || 'c++20');
   const errs = [];
   if (q._code) {
     const f = path.join(tmp, q.id + '.cpp');
     fs.writeFileSync(f, q._code + '\n');
-    const g = run(GXX, [std, '-pedantic-errors', '-Wall', '-Wextra', ...(q.mm ? ['-O0', '-I', here] : ['-fsanitize=address,undefined']), f, '-o', f + '.g']);
+    const [g, c] = await Promise.all([run(GXX, [std, '-pedantic-errors', '-Wall', '-Wextra', ...(q.mm ? ['-O0', '-I', here] : ['-fsanitize=address,undefined']), f, '-o', f + '.g']),
+      run(CLANG, [std, '-pedantic-errors', '-O0', '-I', here, f, '-o', f + '.c'])]);
     if (g.status) errs.push('gcc compile: ' + g.stderr.split('\n').find(l => l.includes('error')));
-    const c = run(CLANG, [std, '-pedantic-errors', '-O0', '-I', here, f, '-o', f + '.c']);
     if (c.status) errs.push('clang compile: ' + c.stderr.split('\n').find(l => l.includes('error')));
     if (!errs.length && q._expect !== undefined) {
       for (const bin of [f + '.g', f + '.c']) {
-        const r = run(bin, []);
+        const r = await run(bin, []);
         if (r.stdout.trimEnd() !== q._expect.trimEnd() || r.status) errs.push(`${path.basename(bin)} output ${JSON.stringify(r.stdout)} != ${JSON.stringify(q._expect)} ${r.stderr.slice(0, 200)}`);
       }
     }
   }
   if (q._cases) {
     const header = q._header || (q._code ? q._code.replace(/int main\(\) \{[\s\S]*$/, '') : '');
-    q._cases.split('\n').filter(Boolean).forEach((line, i) => {
+    await Promise.all(q._cases.split('\n').filter(Boolean).map(async (line, i) => {
       const [want, body] = line.split('|');
       const f = path.join(tmp, `${q.id}_case${i}.cpp`);
       fs.writeFileSync(f, `${header}\nvoid case_fn() {\n    ${body.replace(/\\n/g, '\n    ')}\n}\n`);
       for (const cc of [GXX, CLANG]) {
-        const r = run(cc, [std, '-pedantic-errors', '-fsyntax-only', f]);
+        const r = await run(cc, [std, '-pedantic-errors', '-fsyntax-only', f]);
         const got = r.status ? 'err' : 'ok';
         if (got !== want) errs.push(`${cc} case ${i} "${body}": want ${want}, got ${got} ${r.stderr.split('\n').find(l => l.includes('error')) || ''}`);
       }
-    });
+    }));
+  }
+  if (q._refl) { // рефлексія C++26: поки лише GCC 16
+    const f = path.join(tmp, q.id + '_refl.cpp');
+    fs.writeFileSync(f, q._refl + '\n');
+    const g = await run(GXX, ['-std=c++26', '-freflection', f, '-o', f + '.g']);
+    if (g.status) errs.push('refl compile: ' + g.stderr.split('\n').find(l => l.includes('error')));
+    else { const r = await run(f + '.g', []); if (r.stdout.trimEnd() !== q._reflout.trimEnd()) errs.push('refl output ' + JSON.stringify(r.stdout)); }
   }
   if (q._dnd) {
     q.dnd = q._dnd.split('\n').filter(Boolean).map(l => { const [label, seg] = l.split('|'); return {label, seg}; });
@@ -65,10 +80,13 @@ for (const q of items.filter(q => !onlyIds || onlyIds.has(q.id))) {
     const e = execFileSync(GXX, ['-E', '-P', f], {encoding: 'utf8'});
     if (!e.includes('((++i) * (++i))')) errs.push('q24 expansion: ' + e);
   }
-  console.log(errs.length ? `FAIL ${q.id}\n  ` + errs.join('\n  ') : `ok   ${q.id}  ${q.topic}`);
+  q.log = (errs.length ? `FAIL ${q.id}\n  ` + errs.join('\n  ') : `ok   ${q.id}  ${q.topic}`);
   fail += errs.length ? 1 : 0;
 }
-console.log(fail ? `${fail} питань не пройшли перевірку` : `усі ${items.length} питань пройшли перевірку`);
+const todo = items.filter(q => !onlyIds || onlyIds.has(q.id));
+await Promise.all(todo.map(check));
+todo.forEach(q => console.log(q.log));
+console.log(fail ? `${fail} питань не пройшли перевірку` : `усі ${todo.length} питань пройшли перевірку`);
 if (fail || !out) process.exit(fail ? 1 : 0);
 
 fs.mkdirSync(out, {recursive: true});
