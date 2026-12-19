@@ -11,6 +11,8 @@ const out = process.argv[2];
 const onlyIds = process.argv[3] ? new Set(process.argv[3].split(',')) : null;
 const GXX = process.env.GXX || 'g++-16';
 const CLANG = process.env.CLANG || 'clang++';
+const ver = cc => { try { const v = execFileSync(cc, ['--version'], {encoding: 'utf8'}).split('\n')[0]; const m = v.match(/(clang|g\+\+|gcc)[^\d]*?(\d+)\.\d/i) || v.match(/(\d+)\.\d+\.\d+/); return (/clang/i.test(v) ? 'clang ' : 'g++ ') + (m ? m[m.length - 1] : '?'); } catch (e) { return cc; } };
+const CCS = `${ver(GXX)} і ${ver(CLANG)}`;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bank-'));
 
 const src = fs.readFileSync(path.join(here, 'bank.md'), 'utf8');
@@ -55,7 +57,9 @@ async function check(q) {
     await Promise.all(q._cases.split('\n').filter(Boolean).map(async (line, i) => {
       const [want, body] = line.split('|');
       const f = path.join(tmp, `${q.id}_case${i}.cpp`);
-      fs.writeFileSync(f, `${header}\nvoid case_fn() {\n    ${body.replace(/\\n/g, '\n    ')}\n}\n`);
+      // Рядок, що починається з @, ставимо на рівень простору імен (явне інстанціювання, спеціалізації).
+      const src = body.startsWith('@') ? `${header}\n${body.slice(1).replace(/\\n/g, '\n')}\n` : `${header}\nvoid case_fn() {\n    ${body.replace(/\\n/g, '\n    ')}\n}\n`;
+      fs.writeFileSync(f, src);
       for (const cc of [GXX, CLANG]) {
         const r = await run(cc, [std, '-pedantic-errors', '-fsyntax-only', f]);
         const got = r.status ? 'err' : 'ok';
@@ -97,11 +101,11 @@ for (const q of items.filter(q => !onlyIds || onlyIds.has(q.id))) {
   const doc = {
     n: +q.id.slice(1), topic: q.topic, lecture: q.lecture, level: +q.level, kind: q.kind, root: +q.root || 0, weight: q.weight,
     prompt: q._prompt.replace('{{CODE}}', q._show ? '```cpp\n' + q._show + '\n```' : code), answer: q._answer, explain: q._explain, sources: q._sources,
-    status: 'verified', verifiedWith: `g++ 16 і clang 21, ${'-std=' + (q.std || 'c++20')} -pedantic-errors -Wall -Wextra, ASan/UBSan, ${date}`,
+    status: 'verified', verifiedWith: `${CCS}, ${'-std=' + (q.std || 'c++20')} -pedantic-errors -Wall -Wextra, ASan/UBSan, ${date}`,
     updatedAt: new Date().toISOString()
   };
   if (q.dnd) doc.dnd = q.dnd;
-  if (q.mm) doc.verifiedWith = `g++ 16 і clang 21, -std=c++20 -O0; сегмент кожної картки визначено запуском програми, що друкує, куди потрапила адреса (macOS Mach-O, секції зіставлено з ELF), ${date}`;
+  if (q.mm) doc.verifiedWith = `${CCS}, -std=c++20 -O0; сегмент кожної картки визначено запуском програми, що друкує, куди потрапила адреса (${process.platform === 'darwin' ? 'macOS Mach-O, секції зіставлено з ELF' : 'Linux ELF, /proc/self/maps і символи компонувальника'}), ${date}`;
   const f = path.join(out, `questions_${q.id}.json`);
   fs.writeFileSync(f, JSON.stringify(doc));
   writes.push({op: 'set', collection: 'questions', doc_id: q.id, file_path: f});

@@ -4352,3 +4352,3408 @@ auto long_lines() {
 **Типова помилка:** вважати, що `filter` видаляє елементи з `books`.
 --- sources
 [Лекція 32, «Projections»], [Лекція 32, «Інвалідація»], [Лекція 34, «Global module»], [Лекція 34, «Блок реалізації модуля»], https://en.cppreference.com/w/cpp/ranges, https://en.cppreference.com/w/cpp/language/modules
+
+=== q70
+topic: Шаблони
+lecture: 17
+level: 4
+kind: Понад іспит · згортки, ледаче інстанціювання, CTAD
+root: 24
+weight: 2.0
+--- show
+template <typename... Ts>
+auto sub_right(Ts... xs) {
+    return (xs - ...);
+}
+template <typename... Ts>
+auto sub_left(Ts... xs) {
+    return (... - xs);
+}
+template <typename... Ts>
+constexpr int count_ints() {
+    return (0 + ... + std::is_same_v<Ts, int>);
+}
+template <typename... Ts>
+void print_all(const Ts&... xs) {
+    ((std::cout << xs << ','), ...);
+}
+template <typename T>
+struct Box {
+    T value;
+    int get() const {
+        return value;
+    }
+    void bad() {
+        value.no_such_member();
+    }
+};
+--- code
+#include <iostream>
+#include <type_traits>
+template <typename... Ts>
+auto sub_right(Ts... xs) {
+    return (xs - ...);
+}
+template <typename... Ts>
+auto sub_left(Ts... xs) {
+    return (... - xs);
+}
+template <typename... Ts>
+constexpr int count_ints() {
+    return (0 + ... + std::is_same_v<Ts, int>);
+}
+template <typename... Ts>
+void print_all(const Ts&... xs) {
+    ((std::cout << xs << ','), ...);
+}
+template <typename T>
+struct Box {
+    T value;
+    int get() const {
+        return value;
+    }
+    void bad() {
+        value.no_such_member();
+    }
+};
+int main() {
+    Box b{'a'};
+    static_assert(std::is_same_v<decltype(b), Box<char>>);
+    std::cout << sub_right(10, 4, 3) << ' ' << sub_left(10, 4, 3) << ' ' << count_ints<int, const int, int&, long, int>() << ' ' << b.get() << ' ';
+    print_all(1, "ab", 'c');
+    std::cout << '\n';
+}
+--- expect
+9 3 2 97 1,ab,c,
+--- cases
+ok|Box<int> b{5};\nint x = b.get();
+err|Box<int> b{5};\nb.bad();
+err|@template struct Box<int>;
+err|int x = sub_left();
+ok|int x = count_ints<>();
+--- prompt
+{{CODE}}
+
+**А.** Чому дорівнюють `sub_right(10, 4, 3)` і `sub_left(10, 4, 3)`? Запишіть, у що розгортається кожна згортка.
+**Б.** Чому дорівнює `count_ints<int, const int, int&, long, int>()`? Що повертає `count_ints<>()` і чому `sub_left()` без аргументів не компілюється, а `count_ints<>()` — компілюється?
+**В.** Що виведе `print_all(1, "ab", 'c')`? Чи гарантовано, що елементи виводяться саме в такому порядку? Чому?
+**Г.** Рядки розгляньте незалежно. Які з них синтаксично коректні? Поясніть, чому другий і третій поводяться по-різному, хоча `int` не має члена `no_such_member`.
+1. `Box<int> b{5}; int x = b.get();`
+2. `Box<int> b{5}; b.bad();`
+3. `template struct Box<int>;` (на рівні простору імен)
+
+**Д.** Який тип має `b` в оголошенні `Box b{'a'};` і що поверне `b.get()`?
+--- answer
+А: 9 і 3: (10 - (4 - 3)) та ((10 - 4) - 3). Б: 2 — лише два елементи пакета точно дорівнюють int; count_ints<>() = 0, бо бінарна згортка має початкове значення 0; унарна згортка з мінусом для порожнього пакета некоректна (дозволено лише для &&, || і коми). В: 1,ab,c, — згортка з комою обчислює операнди зліва направо, тож порядок гарантовано. Г: 1 — коректно; 2 — ні; 3 — ні. Метод шаблону класу інстанціюється лише тоді, коли його використано, тому рядок 1 компілюється; виклик bad() і явне інстанціювання класу інстанціюють тіло bad() з int — помилка. Д: Box<char> (виведення аргументів шаблону класу для агрегату, C++20); get() поверне 97.
+--- explain
+**Чому.** Права згортка `(xs - ...)` групує справа: `10 - (4 - 3) = 9`; ліва `(... - xs)` — зліва: `(10 - 4) - 3 = 3`. Для порожнього пакета унарна згортка має значення лише для `&&` (`true`), `||` (`false`) і `,` (`void()`), тому `sub_left()` — помилка, а бінарна `(0 + ... + E)` просто дає `0`.
+
+`std::is_same_v` порівнює типи точно: `const int` і `int&` — не `int`. Оператор кома гарантує порядок обчислення зліва направо, тому `print_all` виводить аргументи по черзі.
+
+Шаблон класу інстанціює **оголошення** членів одразу, а **визначення** методів — лише за потреби. Явне інстанціювання `template struct Box<int>;` інстанціює всі методи, тож помилка в `bad()` стає видимою.
+
+**Перевірено:** вивід `9 3 2 97 1,ab,c,`; рядок 1 компілюється, рядки 2 і 3, `sub_left()` — помилки в GCC і Clang.
+
+**Типова помилка:** вважати, що `Box<int>` не скомпілюється взагалі, «бо в класі є `value.no_such_member()`», або що `(xs - ...)` і `(... - xs)` дають однаковий результат.
+--- sources
+[Лекція 17, «C++17 – fold expression»], [Лекція 17, «Види згорток»], [Лекція 17, «Явне інстанціювання»], https://en.cppreference.com/w/cpp/language/fold, https://en.cppreference.com/w/cpp/language/class_template#Implicit_instantiation, https://en.cppreference.com/w/cpp/language/class_template_argument_deduction
+
+=== q72
+topic: Спеціалізація та перевантаження шаблонів
+lecture: 17
+level: 4
+kind: Понад іспит · спеціалізація функції не бере участі у виборі перевантаження
+root: 24
+weight: 1.0
+--- show
+template <typename T>
+const char* f(T) {                 // (A)
+    return "A";
+}
+template <typename T>
+const char* f(T*) {                // (B)
+    return "B";
+}
+template <>
+const char* f<int*>(int*) {        // (C)
+    return "C";
+}
+template <>
+const char* f(double*) {           // (D)
+    return "D";
+}
+template <typename T>
+struct S {
+    int extra = 7;
+    static int id() {
+        return 1;
+    }
+};
+template <>
+int S<char>::id() {                // (E)
+    return 2;
+}
+--- code
+#include <iostream>
+template <typename T>
+const char* f(T) {
+    return "A";
+}
+template <typename T>
+const char* f(T*) {
+    return "B";
+}
+template <>
+const char* f<int*>(int*) {
+    return "C";
+}
+template <>
+const char* f(double*) {
+    return "D";
+}
+template <typename T>
+struct S {
+    int extra = 7;
+    static int id() {
+        return 1;
+    }
+};
+template <>
+int S<char>::id() {
+    return 2;
+}
+namespace v2 {
+template <typename T>
+const char* f(T) {
+    return "A";
+}
+template <typename T>
+const char* f(T*) {
+    return "B";
+}
+template <>
+const char* f<int*>(int*) {
+    return "C";
+}
+const char* f(int*) {
+    return "N";
+}
+}
+int main() {
+    int i = 0;
+    double d = 0;
+    std::cout << f(&i) << f(&d) << f(i) << f<int*>(&i) << ' ' << S<char>::id() << S<int>::id() << S<char>{}.extra << ' ' << v2::f(&i) << v2::f<int*>(&i) << '\n';
+}
+--- expect
+BDAC 217 NC
+--- prompt
+{{CODE}}
+
+**А.** Спеціалізацією якого шаблону — (A) чи (B) — є (C)? А (D)? Поясніть, як компілятор це визначає.
+**Б.** Дано `int i; double d;`. Що повернуть виклики? Для кожного вкажіть, який первинний шаблон обрано.
+
+| Виклик | Результат |
+|---|---|
+| `f(&i)` |  |
+| `f(&d)` |  |
+| `f(i)` |  |
+| `f<int*>(&i)` |  |
+
+**В.** Чому `f(&i)` не повертає `"C"`, хоча (C) написано саме для `int*`? Як переписати (C), щоб `f(&i)` повертало `"C"`?
+**Г.** До цього набору додали звичайну функцію `const char* f(int*) { return "N"; }`. Що тепер повернуть `f(&i)` і `f<int*>(&i)`?
+**Д.** (E) — це спеціалізація методу, а не всього класу. Чому дорівнюють `S<char>::id()`, `S<int>::id()` і `S<char>{}.extra`? Чим це відрізняється від `template <> struct S<char> { static int id() { return 2; } };`?
+--- answer
+А: (C) — спеціалізація (A) з T = int*: у (B) параметр T* для f<int*> мав би тип int**. (D) — спеціалізація (B) з T = double: аргумент шаблону виводиться з double*, і (B) вужчий за (A). Б: "B", "D", "A", "C". В: у виборі перевантаження беруть участь лише первинні шаблони; для &i перемагає (B) як більш спеціалізований, і лише потім шукають спеціалізації (B) — (C) належить до (A), тому не враховується. Щоб f(&i) давало "C", напишіть template <> const char* f<int>(int*) (спеціалізація B) або звичайну функцію f(int*). Г: f(&i) — "N": за однакової відповідності нешаблонна функція краща; f<int*>(&i) — "C": явні аргументи шаблону виключають нешаблонну функцію. Д: 2, 1, 7. Спеціалізація методу зберігає решту класу (extra лишається), а повна спеціалізація класу — окремий клас: у ньому не було б extra.
+--- explain
+**Чому.** Компілятор обирає перевантаження в два кроки: спершу серед **первинних** шаблонів і звичайних функцій, потім — чи має обраний шаблон явну спеціалізацію для виведених аргументів. Явна спеціалізація функції не є окремим перевантаженням.
+
+Для `&i`: (A) дає `T = int*`, (B) — `T = int`. Обидва точні, але (B) приймає лише вказівники, тобто вужчий, — він і перемагає. Його спеціалізації для `int` немає, тому результат `"B"`. (C) належить до (A) і тут не враховується.
+
+Явний аргумент `f<int*>` для (B) дає параметр `int**`, з `int*` він не підходить, лишається (A) і його спеціалізація (C).
+
+**Перевірено:** вивід `BDAC 217 NC` (GCC і Clang).
+
+**Типова помилка:** «(C) написано для `int*`, отже `f(&i)` поверне C». Саме тому спеціалізацію функцій радять замінювати перевантаженням.
+--- sources
+[Лекція 17, «Часткова спеціалізація»], [Лекція 17, «Спеціалізація ніяк не пов’язана з вихідним шаблоном»], https://en.cppreference.com/w/cpp/language/template_specialization, https://en.cppreference.com/w/cpp/language/function_template#Function_template_overloading
+
+=== q74
+topic: Концепції
+lecture: 33
+level: 4
+kind: Понад іспит · підсумовування обмежень, requires requires
+root: 24
+weight: 1.0
+--- show
+template <typename T>
+concept Arith = std::is_arithmetic_v<T>;
+template <typename T>
+concept SignedArith = Arith<T> && std::is_signed_v<T>;
+
+template <typename T> requires Arith<T>
+const char* h(T) { return "arith"; }
+template <typename T> requires SignedArith<T>
+const char* h(T) { return "signed"; }
+
+template <typename T> requires std::is_arithmetic_v<T>
+const char* k(T) { return "1"; }
+template <typename T> requires (std::is_arithmetic_v<T> && std::is_signed_v<T>)
+const char* k(T) { return "2"; }
+
+template <typename T>
+concept Big = requires { requires sizeof(T) > 4; };
+template <typename T>
+concept Odd = requires { sizeof(T) > 4; };
+template <typename T>
+concept Sizable = requires(T t) {
+    typename T::value_type;
+    { t.size() } -> std::convertible_to<std::size_t>;
+};
+--- code
+#include <array>
+#include <concepts>
+#include <iostream>
+#include <string>
+#include <type_traits>
+template <typename T>
+concept Arith = std::is_arithmetic_v<T>;
+template <typename T>
+concept SignedArith = Arith<T> && std::is_signed_v<T>;
+template <typename T> requires Arith<T>
+const char* h(T) { return "arith"; }
+template <typename T> requires SignedArith<T>
+const char* h(T) { return "signed"; }
+template <typename T> requires std::is_arithmetic_v<T>
+const char* k(T) { return "1"; }
+template <typename T> requires (std::is_arithmetic_v<T> && std::is_signed_v<T>)
+const char* k(T) { return "2"; }
+template <typename T>
+concept Big = requires { requires sizeof(T) > 4; };
+template <typename T>
+concept Odd = requires { sizeof(T) > 4; };
+template <typename T>
+concept Sizable = requires(T t) {
+    typename T::value_type;
+    { t.size() } -> std::convertible_to<std::size_t>;
+};
+int main() {
+    std::cout << h(5) << ' ' << h(5u) << ' ' << h(2.0) << ' ' << k(5u) << ' ' << Big<char> << Odd<char> << Big<double> << ' ' << Sizable<std::string> << Sizable<std::array<int, 3>> << Sizable<int[3]> << '\n';
+}
+--- expect
+signed arith signed 1 011 110
+--- cases
+err|const char* r = k(5);
+ok|const char* r = k(5u);
+err|const char* r = h("text");
+ok|const char* r = h('x');
+--- prompt
+Вважайте, що `sizeof(char) == 1`, а `sizeof(double) == 8`.
+
+{{CODE}}
+
+**А.** Що повернуть `h(5)`, `h(5u)` і `h(2.0)`? Чому для `h(5)` неоднозначності немає, хоча обидві версії придатні?
+**Б.** Чи синтаксично коректні виклики `k(5u)` і `k(5)`? Поясніть різницю з `h`, хоча умови в `k` записано «тими самими словами».
+**В.** Чому дорівнюють `Big<char>`, `Odd<char>` і `Big<double>`? Що саме перевіряє рядок `sizeof(T) > 4;` усередині `requires { }`?
+**Г.** Заповніть таблицю (так / ні) і для кожного «ні» вкажіть, яка вимога не виконана.
+
+| Тип | `Sizable` |
+|---|---|
+| `std::string` |  |
+| `std::array<int, 3>` |  |
+| `int[3]` |  |
+
+**Д.** Чи коректні `h('x')` і `h("text")`? Чому?
+--- answer
+А: "signed", "arith", "signed" — double теж знаковий тип (is_signed_v<double> == true). SignedArith<T> містить Arith<T> як складову, тому версія з SignedArith підсумовує першу й вужча за неї. Б: k(5u) — коректно, придатна лише перша; k(5) — неоднозначність: is_arithmetic_v<T> у двох місцях — це різні атомарні обмеження (різні вирази в коді), і компілятор не бачить, що одне містить інше. В: 0, 1, 1. Простий вираз у requires-виразі перевіряє лише, що вираз коректний, а не його значення; для перевірки значення потрібен вкладений requires. Г: так; так; ні — int[3] не має ні value_type, ні методу size(). Д: h('x') — коректно, "signed" (char на x86-64 Linux знаковий — залежить від платформи); h("text") — ні: const char* не арифметичний тип, жодна версія не придатна.
+--- explain
+**Чому.** Компілятор порівнює обмеження, розкладаючи їх на атомарні частини. Іменовану концепцію він розгортає, тому `SignedArith<T>` = `Arith<T> ∧ is_signed_v<T>` і видно, що вона включає `Arith<T>`. Два однакові на вигляд вирази `std::is_arithmetic_v<T>`, записані в різних місцях, — **різні** атомарні обмеження, тож для `k(5)` жодна версія не вужча.
+
+`requires { sizeof(T) > 4; }` — це вимога «вираз має бути коректним», вона виконується для будь-якого повного типу. `requires { requires sizeof(T) > 4; }` справді обчислює умову.
+
+**Перевірено:** вивід `signed arith signed 1 011 110`; `k(5)` і `h("text")` — помилки в GCC і Clang.
+
+**Типова помилка:** для `h(2.0)` відповісти `"arith"`, вважаючи `double` «не знаковим», або вважати, що `Odd<char>` — `false`.
+--- sources
+[Лекція 33, «Впорядкування перевантажень за допомогою концепцій»], [Лекція 33, «Створення концепцій»], [Лекція 33, «Нюанси require-clause»], https://en.cppreference.com/w/cpp/language/constraints#Partial_ordering_of_constraints, https://en.cppreference.com/w/cpp/language/requires
+
+=== q76
+topic: Успадкування й поліморфізм
+lecture: 14, 15
+level: 4
+kind: Понад іспит · множинне успадкування, перетворення вказівників, приховування
+root: 0
+weight: 1.0
+--- show
+struct A {
+    int a = 1;
+    virtual ~A() = default;
+    virtual const char* who() const { return "A"; }
+};
+struct B {
+    int b = 2;
+    virtual ~B() = default;
+    const char* name() const { return "B"; }
+};
+struct C : A, B {
+    int c = 3;
+    const char* who() const override { return "C"; }
+    const char* name() const { return "Cn"; }
+};
+struct D : C {
+    const char* who(int) const { return "D"; }
+};
+--- code
+#include <iostream>
+struct A {
+    int a = 1;
+    virtual ~A() = default;
+    virtual const char* who() const { return "A"; }
+};
+struct B {
+    int b = 2;
+    virtual ~B() = default;
+    const char* name() const { return "B"; }
+};
+struct C : A, B {
+    int c = 3;
+    const char* who() const override { return "C"; }
+    const char* name() const { return "Cn"; }
+};
+struct D : C {
+    const char* who(int) const { return "D"; }
+};
+int main() {
+    C obj;
+    A* pa = &obj;
+    B* pb = &obj;
+    A copy = obj;
+    std::cout << (pb == &obj) << (static_cast<void*>(pb) == static_cast<void*>(&obj)) << (static_cast<void*>(pa) == static_cast<void*>(&obj)) << ' ';
+    std::cout << pb->name() << ' ' << static_cast<C*>(pb)->name() << ' ' << dynamic_cast<A*>(pb)->who() << ' ' << copy.who() << ' ' << pa->who() << '\n';
+}
+--- expect
+101 B Cn C A C
+--- cases
+err|D d;\nconst char* s = d.who();
+ok|D d;\nconst char* s = d.C::who();
+ok|D d;\nA& r = d;\nconst char* s = r.who();
+err|C obj;\nB* pb = &obj;\nA* pa = static_cast<A*>(pb);
+ok|C obj;\nB* pb = &obj;\nA* pa = dynamic_cast<A*>(pb);
+--- prompt
+Платформа: x86-64, Linux (Itanium C++ ABI). Дано `C obj; A* pa = &obj; B* pb = &obj; A copy = obj;`
+
+{{CODE}}
+
+**А.** Чому дорівнюють `pb == &obj`, `(void*)pb == (void*)&obj` і `(void*)pa == (void*)&obj`? Як одне й те саме порівняння може дати різні відповіді?
+**Б.** Що повернуть `pb->name()`, `static_cast<C*>(pb)->name()`, `pa->who()` і `copy.who()`? Для кожного коротко поясніть, від чого залежить вибір функції.
+**В.** Яке перетворення з `B*` в `A*` коректне: `static_cast<A*>(pb)` чи `dynamic_cast<A*>(pb)`? Що поверне `dynamic_cast<A*>(pb)->who()`? Чому `reinterpret_cast<A*>(pb)->who()` не можна вважати правильним?
+**Г.** Дано `D d;`. Які рядки синтаксично коректні? Чому?
+1. `d.who()`
+2. `d.C::who()`
+3. `A& r = d; r.who()`
+--- answer
+А: 1, 0, 1. Підоб'єкт B лежить у C не з нульовим зсувом; у pb == &obj вказівник &obj спершу перетворюється на B* (зі зсувом), тож адреси збігаються; після приведення до void* зсуву вже немає, і адреси різні. Підоб'єкт A стоїть першим — його адреса збігається з адресою obj. Б: "B" — name() не віртуальна, вибір за статичним типом B*; "Cn" — статичний тип тепер C*; "C" — who() віртуальна, викликається версія динамічного типу; "A" — copy відсічено до A, його динамічний тип A. В: static_cast — помилка: A і B не пов'язані успадкуванням; dynamic_cast виконує перехресне перетворення через повний об'єкт і повертає "C". reinterpret_cast не зсуває адресу: вийде вказівник на B-підоб'єкт, витлумачений як A — невизначена поведінка. Г: 1 — ні: who(int) у D приховує всі who з базових класів; 2 — так, кваліфіковане ім'я; 3 — так, пошук у A знаходить віртуальну who(), викликається C::who().
+--- explain
+**Чому.** Перетворення похідного на базовий вказівник **змінює адресу** на зсув підоб'єкта. Порівняння `pb == &obj` спершу зводить обидва операнди до `B*`, тому дає `true`. Після `static_cast<void*>` порівнюються сирі адреси: у Itanium ABI першою стоїть база A (зсув 0), B — після неї.
+
+Невіртуальна функція обирається за **статичним** типом виразу, віртуальна — за **динамічним** типом об'єкта. `A copy = obj;` копіює лише A-частину (відсікання).
+
+`dynamic_cast` уміє перехресне перетворення `B* → A*`, бо знає повний об'єкт з RTTI. Оголошення `who(int)` у D приховує ім'я `who` з баз, хоча сигнатура інша, — допомагає `using C::who;`.
+
+**Перевірено:** вивід `101 B Cn C A C`; `d.who()` і `static_cast<A*>(pb)` — помилки в GCC і Clang.
+
+**Типова помилка:** відповісти, що `pb == &obj` — `false`, «бо адреси різні», або що `pb->name()` поверне `"Cn"`.
+--- sources
+[Лекція 14, «Принцип підстановки»], [Лекція 14, «Зрізка»], [Лекція 15, «Як працюють віртуальні функції»], https://en.cppreference.com/w/cpp/language/dynamic_cast, https://en.cppreference.com/w/cpp/language/unqualified_lookup
+
+=== q78
+topic: Віртуальні функції та vtable
+lecture: 15
+level: 4
+kind: Понад іспит · виклики в конструкторі, аргументи за замовчуванням, розмір
+root: 21
+weight: 2.0
+--- show
+struct Base {
+    Base() { std::cout << "B:" << name() << ' '; }
+    virtual ~Base() { std::cout << "~B:" << name() << ' '; }
+    virtual const char* name() const { return "base"; }
+    virtual void show(int x = 1) const { std::cout << "Bs" << x << ' '; }
+    void call() const { show(); }
+};
+struct Derived : Base {
+    std::string tag = "der";
+    Derived() { std::cout << "D:" << name() << ' '; }
+    ~Derived() override { std::cout << "~D:" << name() << ' '; }
+    const char* name() const override { return tag.c_str(); }
+    void show(int x = 2) const override { std::cout << "Ds" << x << ' '; }
+};
+struct Plain { int x; void f() {} };
+struct Poly  { int x; virtual void f() {} };
+int main() {
+    Derived d;
+    const Base& b = d;
+    b.show();
+    d.show();
+    d.call();
+}
+--- code
+#include <iostream>
+#include <string>
+struct Base {
+    Base() { std::cout << "B:" << name() << ' '; }
+    virtual ~Base() { std::cout << "~B:" << name() << ' '; }
+    virtual const char* name() const { return "base"; }
+    virtual void show(int x = 1) const { std::cout << "Bs" << x << ' '; }
+    void call() const { show(); }
+};
+struct Derived : Base {
+    std::string tag = "der";
+    Derived() { std::cout << "D:" << name() << ' '; }
+    ~Derived() override { std::cout << "~D:" << name() << ' '; }
+    const char* name() const override { return tag.c_str(); }
+    void show(int x = 2) const override { std::cout << "Ds" << x << ' '; }
+};
+struct Plain { int x; void f() {} };
+struct Poly  { int x; virtual void f() {} };
+int main() {
+    std::cout << sizeof(Plain) << ' ' << sizeof(Poly) << ' ';
+    {
+        Derived d;
+        const Base& b = d;
+        b.show();
+        d.show();
+        d.call();
+    }
+    std::cout << '\n';
+}
+--- expect
+4 16 B:base D:der Ds1 Ds2 Ds1 ~D:der ~B:base 
+--- prompt
+Платформа: x86-64, Linux, `sizeof(int) == 4`, вказівник — 8 байтів.
+
+{{CODE}}
+
+**А.** Що виведе програма? Окремо поясніть, чому конструктор `Base` друкує `base`, а не `der`.
+**Б.** Чому `b.show()` виводить `Ds1`, а не `Ds2` і не `Bs1`? Що виведе `d.call()`?
+**В.** Що було б, якби `Base::name()` була чистою віртуальною (`= 0`) і її так само викликали з конструктора `Base`? Чому?
+**Г.** Чому `sizeof(Plain)` і `sizeof(Poly)` різні? Що саме додано в `Poly` і де лежить таблиця віртуальних функцій?
+**Д.** Під час роботи `~Base()` на який vtable вказує vptr об'єкта і чому це безпечно щодо `tag`?
+--- answer
+А: B:base D:der Ds1 Ds2 Ds1 ~D:der ~B:base. Під час конструктора Base об'єкт ще має тип Base (vptr вказує на vtable Base), поле tag ще не створене, тому викликається Base::name(). Б: функцію обирають динамічно (Derived::show), а аргумент за замовчуванням — статично, за типом виразу b (const Base&), тобто 1. d.call() викликає show() усередині Base з this типу const Base* — знову Ds1. В: невизначена поведінка (зазвичай аварійне завершення «pure virtual method called»): віртуальний виклик з конструктора йде до версії Base, а вона чиста. Г: 4 і 16: Poly отримує прихований вказівник vptr (8 байтів) і вирівнювання до 8; сама vtable одна на клас і лежить у ReadOnly Data, а не в об'єкті. Д: на vtable Base: деструктор Derived уже завершився, і vptr перевстановлено на Base, тому ~B викликає Base::name() і не торкається знищеного tag.
+--- explain
+**Чому.** Поки працює конструктор чи деструктор класу X, динамічний тип об'єкта — X. Компілятор перевстановлює vptr на початку кожного конструктора й деструктора, тож виклик `name()` у `Base()` і `~Base()` іде в `Base::name()`.
+
+Аргументи за замовчуванням підставляються **під час компіляції** за статичним типом виразу виклику; віртуальність стосується лише вибору тіла функції. Тому `b.show()` → `Ds1`, `d.show()` → `Ds2`.
+
+`Plain` — одне `int`, 4 байти. У `Poly` додано vptr; разом з `int` і вирівнюванням — 16 байтів на x86-64.
+
+**Перевірено:** вивід `4 16 B:base D:der Ds1 Ds2 Ds1 ~D:der ~B:base` (GCC і Clang, x86-64 Linux).
+
+**Типова помилка:** вважати, що конструктор `Base` уже «бачить» `Derived::name()`, або що `b.show()` виведе `Ds2`.
+--- sources
+[Лекція 15, «Віртуальні функції в конструкторах та деструкторах»], [Лекція 15, «Як працюють віртуальні функції»], [Лекція 15, «Ціна віртуальних функцій»], https://en.cppreference.com/w/cpp/language/virtual#During_construction_and_destruction, https://en.cppreference.com/w/cpp/language/default_arguments
+
+=== q80
+topic: Класи та час життя
+lecture: 13, 29
+level: 4
+kind: Понад іспит · правило нуля/п'яти, noexcept і перевиділення vector
+root: 27
+weight: 2.0
+--- show
+struct Counter {   // рахує копіювання й переміщення
+    static inline int copies = 0, moves = 0;
+    Counter() = default;
+    Counter(const Counter&) { ++copies; }
+    Counter(Counter&&) noexcept { ++moves; }
+};
+struct P { Counter c; };                  // нічого не оголошено
+struct Q { Counter c; ~Q() {} };           // лише деструктор
+struct R {                                  // переміщення без noexcept
+    Counter c;
+    R() = default;
+    R(const R&) = default;
+    R(R&& o) : c(std::move(o.c)) {}
+};
+template <typename T>
+void grow() {
+    std::vector<T> v;
+    v.reserve(4);
+    for (int i = 0; i < 4; ++i) v.emplace_back();
+    Counter::copies = Counter::moves = 0;
+    v.emplace_back();            // місткості 4 вже не вистачає
+    print(Counter::copies, Counter::moves);
+}
+--- code
+#include <iostream>
+#include <utility>
+#include <vector>
+struct Counter {
+    static inline int copies = 0, moves = 0;
+    Counter() = default;
+    Counter(const Counter&) { ++copies; }
+    Counter(Counter&&) noexcept { ++moves; }
+};
+struct P { Counter c; };
+struct Q { Counter c; ~Q() {} };
+struct R {
+    Counter c;
+    R() = default;
+    R(const R&) = default;
+    R(R&& o) : c(std::move(o.c)) {}
+};
+template <typename T>
+void grow() {
+    std::vector<T> v;
+    v.reserve(4);
+    for (int i = 0; i < 4; ++i) v.emplace_back();
+    Counter::copies = Counter::moves = 0;
+    v.emplace_back();
+    std::cout << Counter::copies << Counter::moves << ' ';
+}
+int main() {
+    grow<P>();
+    grow<Q>();
+    grow<R>();
+    Counter::copies = Counter::moves = 0;
+    Q a;
+    Q b = std::move(a);
+    P x;
+    P y = std::move(x);
+    std::cout << Counter::copies << Counter::moves << '\n';
+}
+--- expect
+04 40 40 11
+--- prompt
+Функція `print(a, b)` виводить `a`, одразу `b` і пробіл.
+
+{{CODE}}
+
+**А.** Що виведуть `grow<P>()`, `grow<Q>()` і `grow<R>()`? Рахуйте лише перенесення чотирьох старих елементів (новий елемент створюється на місці).
+**Б.** Чому для `Q` старі елементи копіюються, хоча `Counter` має переміщувальний конструктор? Які спеціальні методи компілятор оголошує для `Q`, а які — ні?
+**В.** Чому для `R` vector копіює, хоча в `R` є власний переміщувальний конструктор? Як виправити `R` одним словом?
+**Г.** Скільки копіювань і переміщень `Counter` дадуть рядки `Q a; Q b = std::move(a); P x; P y = std::move(x);` разом?
+**Д.** Назвіть правило, яке порушує `Q`, і запропонуйте два виправлення.
+--- answer
+А: 04, 40, 40. Б: оголошений користувачем деструктор забороняє неявне оголошення переміщувальних конструктора й присвоєння; копіювальні оголошуються (застаріло, але досі). Тому std::move(q) обирає копіювання. В: при перевиділенні vector використовує move_if_noexcept: переміщувальний конструктор без noexcept може кинути й зламати строгу гарантію, тож обирається копіювання (воно доступне). Виправлення: R(R&& o) noexcept. Г: 1 копіювання (Q) і 1 переміщення (P) — 11. Д: правило п'яти/нуля: якщо оголошено деструктор, явно оголосіть і переміщення (Q(Q&&) = default; Q& operator=(Q&&) = default; плюс копіювання = default) або приберіть порожній деструктор (правило нуля).
+--- explain
+**Чому.** `P` дотримується правила нуля: усі п'ять методів неявні, переміщення — `noexcept`, бо такий конструктор у `Counter`. Тому при перевиділенні — 4 переміщення.
+
+Деструктор, оголошений користувачем (навіть порожній), прибирає неявне переміщення. `std::move(q)` дає rvalue, але єдиний кандидат — копіювальний конструктор `Q(const Q&)`, який приймає rvalue.
+
+Vector дає строгу гарантію безпеки для `push_back`/`emplace_back`: якщо під час перенесення щось кине, старий буфер має лишитися цілим. Тому він переміщує лише тоді, коли переміщення `noexcept` або копіювання недоступне.
+
+**Перевірено:** вивід `04 40 40 11` (GCC і Clang).
+
+**Типова помилка:** «у `Q` є поле з переміщенням, отже `Q` теж переміщується», або вважати, що vector завжди переміщує при перевиділенні.
+--- sources
+[Лекція 13, «Правило трьох/правило п’яти/правило нуля»], [Лекція 29, «Неявно генеровані методи і переміщення»], [Лекція 21, «capacity — 1»], https://en.cppreference.com/w/cpp/language/move_constructor, https://en.cppreference.com/w/cpp/utility/move_if_noexcept
+
+=== q82
+topic: Динамічна пам'ять і розумні вказівники
+lecture: 31
+level: 4
+kind: Понад іспит · aliasing, цикли, shared_from_this
+root: 12
+weight: 2.0
+--- show
+struct Node {
+    std::string name;
+    std::shared_ptr<Node> next;
+    std::weak_ptr<Node> prev;
+    explicit Node(std::string n) : name(std::move(n)) {}
+    ~Node() { std::cout << "~" << name << ' '; }
+};
+struct Pair { int x = 1; int y = 2; };
+struct Self : std::enable_shared_from_this<Self> {};
+
+int main() {
+    {
+        auto a = std::make_shared<Node>("a");
+        auto b = std::make_shared<Node>("b");
+        a->next = b;
+        b->prev = a;                         // (I)
+    }
+    {
+        auto c = std::make_shared<Node>("c");
+        auto d = std::make_shared<Node>("d");
+        c->next = d;
+        d->next = c;                         // (II)
+    }
+    auto sp = std::make_shared<Pair>();
+    std::shared_ptr<int> py(sp, &sp->y);     // (III)
+    long n1 = sp.use_count();
+    sp.reset();
+    std::weak_ptr<int> w = py;
+    int val = *py;
+    py.reset();                              // (IV)
+    Self s;
+    try {
+        auto p = s.shared_from_this();       // (V)
+    } catch (const std::bad_weak_ptr&) {
+        std::cout << "bad ";
+    }
+}
+--- code
+#include <iostream>
+#include <memory>
+#include <string>
+#include <utility>
+struct Node {
+    std::string name;
+    std::shared_ptr<Node> next;
+    std::weak_ptr<Node> prev;
+    explicit Node(std::string n) : name(std::move(n)) {}
+    ~Node() { std::cout << "~" << name << ' '; }
+};
+struct Pair { int x = 1; int y = 2; };
+struct Self : std::enable_shared_from_this<Self> {};
+int main() {
+    {
+        auto a = std::make_shared<Node>("a");
+        auto b = std::make_shared<Node>("b");
+        a->next = b;
+        b->prev = a;
+    }
+    std::cout << "| ";
+    std::weak_ptr<Node> wc;
+    {
+        auto c = std::make_shared<Node>("c");
+        auto d = std::make_shared<Node>("d");
+        c->next = d;
+        d->next = c;
+        wc = c;
+    }
+    std::cout << "| " << wc.use_count() << ' ';
+    auto sp = std::make_shared<Pair>();
+    std::shared_ptr<int> py(sp, &sp->y);
+    long n1 = sp.use_count();
+    sp.reset();
+    std::weak_ptr<int> w = py;
+    int val = *py;
+    long n2 = py.use_count();
+    py.reset();
+    std::cout << n1 << val << n2 << w.expired() << ' ';
+    Self s;
+    try {
+        auto p = s.shared_from_this();
+    } catch (const std::bad_weak_ptr&) {
+        std::cout << "bad";
+    }
+    auto wcn = wc.lock();
+    wcn->next->next.reset();
+    wcn.reset();
+    std::cout << '\n';
+}
+--- expect
+~a ~b | | 1 2211 bad~c ~d 
+--- prompt
+Розгляньте фрагмент (у перевіреній версії між блоками друкується `| `).
+
+{{CODE}}
+
+**А.** Що виведе перший блок, що закінчується рядком (I)? Поясніть, у якому порядку лічильники доходять до нуля.
+**Б.** Що виведе другий блок (II)? Чи звільниться пам'ять вузлів `c` і `d` після виходу з блоку? Яку одну зміну треба зробити, щоб звільнилася?
+**В.** Після (III): чому дорівнює `sp.use_count()`? Чи живий об'єкт `Pair` після `sp.reset()`? Чому дорівнює `*py`?
+**Г.** Після (IV): чи `w.expired()`? Коли саме знищено `Pair` і коли звільнено пам'ять блоку з `make_shared`?
+**Д.** Що станеться в (V) і чому? Як правильно створити `Self`, щоб `shared_from_this()` працював?
+--- answer
+А: ~a ~b. Наприкінці блоку спершу знищується b (оголошений пізніше): його лічильник 2 → 1, бо a->next ще тримає b. Потім a: лічильник 1 → 0 (b->prev — weak, не рахується), друкується ~a, під час знищення полів a знищується next — лічильник b 1 → 0, друкується ~b. Б: нічого не виведе: c і d тримають один одного через shared_ptr, кожен лічильник лишається 1 — витік. Зробити одне з посилань weak_ptr (наприклад, d->prev = c замість d->next = c). В: 2 — py ділить контрольний блок із sp (aliasing-конструктор), хоча вказує на поле y. Об'єкт живий, *py = 2. Г: так; Pair знищено в py.reset(), коли лічильник сильних посилань став 0; блок make_shared (об'єкт і лічильники разом) звільниться, лише коли зникне й останній weak_ptr — тут w. Д: кидається std::bad_weak_ptr: s не належить жодному shared_ptr, слабке посилання всередині порожнє. Треба створювати через auto s = std::make_shared<Self>();
+--- explain
+**Чому.** `weak_ptr` не входить у лічильник сильних посилань, тому ланцюжок `a → b` з `b ⇢ a` (weak) розвалюється коректно. Цикл із двох `shared_ptr` ніколи не доходить до нуля: у перевіреній версії `wc.use_count()` після блоку дорівнює 1, а деструктори друкуються лише тоді, коли цикл розірвано вручну.
+
+Aliasing-конструктор `shared_ptr<int>(sp, &sp->y)` ділить володіння всім `Pair`, а вказує на одне поле, тож `Pair` живе, поки живий `py`.
+
+`make_shared` розміщує об'єкт і контрольний блок одним виділенням: деструктор викликається, коли сильних посилань 0, а пам'ять звільняється, коли 0 і слабких.
+
+**Перевірено:** вивід `~a ~b | | 1 2211 bad~c ~d` (GCC і Clang, ASan без витоків після розриву циклу).
+
+**Типова помилка:** очікувати `~d ~c` після другого блоку або вважати, що aliasing-вказівник «не володіє» об'єктом і `*py` після `sp.reset()` — висячий.
+--- sources
+[Лекція 31, «std::shared_ptr»], [Лекція 31, «std::weak_ptr»], https://en.cppreference.com/w/cpp/memory/shared_ptr/shared_ptr, https://en.cppreference.com/w/cpp/memory/enable_shared_from_this
+
+=== q84
+topic: Словникові типи
+lecture: 31
+level: 4
+kind: Понад іспит · variant: вибір альтернативи, visit; optional<bool>; string_view
+root: 0
+weight: 1.0
+--- show
+template <class... F>
+struct overloaded : F... { using F::operator()...; };
+
+std::variant<int, double, std::string> v = "hi";       // (1)
+std::variant<bool, std::string> w = "hi";              // (2)
+auto kind = [](const auto& var) {
+    return std::visit(overloaded{
+        [](int) { return 'i'; },
+        [](double) { return 'd'; },
+        [](const std::string&) { return 's'; },
+        [](bool) { return 'b'; }}, var);
+};
+v = 3.0f;                                               // (3)
+char c = 'x';
+v = c;                                                  // (4)
+std::optional<bool> ob = false;                         // (5)
+--- code
+#include <iostream>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <variant>
+template <class... F>
+struct overloaded : F... { using F::operator()...; };
+int main() {
+    std::variant<int, double, std::string> v = "hi";
+    std::variant<bool, std::string> w = "hi";
+    auto kind = [](const auto& var) {
+        return std::visit(overloaded{
+            [](int) { return 'i'; },
+            [](double) { return 'd'; },
+            [](const std::string&) { return 's'; },
+            [](bool) { return 'b'; }}, var);
+    };
+    std::cout << v.index() << kind(v) << w.index() << kind(w) << ' ';
+    v = 3.0f;
+    std::cout << v.index() << kind(v) << ' ';
+    char c = 'x';
+    v = c;
+    std::cout << v.index() << std::get<int>(v) << ' ';
+    try {
+        double d = std::get<double>(v);
+        std::cout << d;
+    } catch (const std::bad_variant_access&) {
+        std::cout << "bva ";
+    }
+    std::optional<bool> ob = false;
+    std::cout << (ob ? "has" : "empty") << *ob << ' ' << std::holds_alternative<int>(v) << '\n';
+}
+--- expect
+2s1s 1d 0120 bva has0 1
+--- cases
+err|std::variant<int, double> x = 5L;
+ok|std::variant<int, long> x = 5L;
+err|std::variant<int, int> x = 5;
+ok|std::variant<int, int> x{std::in_place_index<1>, 5};
+--- prompt
+Стандарт C++20.
+
+{{CODE}}
+
+**А.** Яку альтернативу (індекс і тип) містять `v` після (1) і `w` після (2)? Чому в (2) не обрано `bool`, хоча `const char*` неявно перетворюється на `bool`?
+**Б.** Що повертає `kind(v)` після (3) і після (4)? Чому `char` у (4) не потрапив у `double`?
+**В.** Що станеться, якщо після (4) виконати `std::get<double>(v)`? А `std::get_if<double>(&v)`?
+**Г.** Після (5): що дасть `if (ob)` і чому дорівнює `*ob`? Чому `std::optional<bool>` вважають небезпечним типом?
+**Д.** Які оголошення коректні? Для некоректних — причина.
+1. `std::variant<int, double> x = 5L;`
+2. `std::variant<int, long> x = 5L;`
+3. `std::variant<int, int> x = 5;`
+
+**Е.** Чому `std::string_view sv = std::string("temp"); std::cout << sv;` — помилка, хоча компілюється?
+--- answer
+А: v — індекс 2, std::string; w — індекс 1, std::string. З C++20 конвертувальний конструктор variant не розглядає альтернатив зі звужувальним перетворенням, а перетворення вказівника на bool вважається звужувальним — bool відкинуто. Б: 'd' (float → double без звуження, у int — звуження); після (4) — 'i': char → int — просування, а char → double для неконстантного значення — звужувальне (ціле → дійсне). В: get<double> кидає std::bad_variant_access, get_if повертає nullptr. Г: if (ob) — true, бо optional має значення; *ob = false. Легко сплутати «є значення» і «значення істинне». Д: 1 — ні: long → int і long → double обидва звужувальні, кандидатів немає; 2 — так, точна відповідність long; 3 — ні: дві однакові альтернативи — неоднозначно, треба std::in_place_index. Е: тимчасовий рядок знищується в кінці оголошення, і sv висить — невизначена поведінка.
+--- explain
+**Чому.** Конструктор `variant(T&&)` будує уявний набір функцій `F(T_i)` по одній на альтернативу і обирає найкращу, але з C++20 (P0608) відкидає ті `T_i`, у які `T` перетворюється лише звуженням (перевірка `T_i x[] = {t}`). Тому `"hi"` не стає `bool`, `3.0f` іде в `double`, а `char` — в `int`.
+
+`std::get<T>` перевіряє активну альтернативу й кидає `bad_variant_access`; `get_if` не кидає. Перетворення `optional<bool>` на `bool` перевіряє наявність значення, а не саме значення.
+
+**Перевірено:** вивід `2s1s 1d 0120 bva has0 1` (GCC і Clang, libstdc++ з C++20-правилами variant).
+
+**Типова помилка:** відповісти, що `w` містить `bool` (так було до C++20), або що `if (ob)` — `false`.
+--- sources
+[Лекція 31, «std::variant – використання»], [Лекція 31, «std::visit»], [Лекція 31, «Небезпеки – 2»], https://en.cppreference.com/w/cpp/utility/variant/variant, https://en.cppreference.com/w/cpp/utility/optional/operator_bool
+
+=== q86
+topic: Контейнери й ітератори
+lecture: 21, 23
+level: 4
+kind: Понад іспит · erase у циклі, map::operator[], vector<bool>, інвалідація
+root: 19
+weight: 2.0
+--- show
+std::vector<int> v{1, 2, 3, 4, 5, 6};
+for (auto it = v.begin(); it != v.end(); ) {
+    if (*it % 2 == 0) it = v.erase(it);
+    else ++it;
+}                                          // (1)
+v.reserve(10);
+int* p = &v[0];
+std::size_t cap = v.capacity();
+v.push_back(7);                            // (2)
+
+std::map<std::string, int> m;
+m["b"];
+m["a"] = 2;
+bool zero = (m["c"] == 0);                 // (3)
+auto f = m.find("d");                      // (4)
+
+std::vector<bool> vb{true, false};
+auto x = vb[0];
+x = false;                                 // (5)
+
+std::deque<int> dq{1, 2, 3};
+int& r = dq[1];
+dq.push_front(0);                          // (6)
+--- code
+#include <deque>
+#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+int main() {
+    std::vector<int> v{1, 2, 3, 4, 5, 6};
+    for (auto it = v.begin(); it != v.end(); ) {
+        if (*it % 2 == 0) it = v.erase(it);
+        else ++it;
+    }
+    for (int e : v) std::cout << e;
+    v.reserve(10);
+    int* p = &v[0];
+    std::size_t cap = v.capacity();
+    v.push_back(7);
+    std::cout << ' ' << (cap >= 10) << (p == v.data()) << *p << ' ';
+    std::map<std::string, int> m;
+    m["b"];
+    m["a"] = 2;
+    bool zero = (m["c"] == 0);
+    auto f = m.find("d");
+    std::cout << zero << m.size() << (f == m.end());
+    for (const auto& [k, val] : m) std::cout << k << val;
+    std::vector<bool> vb{true, false};
+    auto x = vb[0];
+    x = false;
+    std::cout << ' ' << vb[0];
+    std::deque<int> dq{1, 2, 3};
+    int& r = dq[1];
+    dq.push_front(0);
+    r = 20;
+    std::cout << ' ' << dq[2] << '\n';
+}
+--- expect
+135 111 131a2b0c0 0 20
+--- cases
+err|const std::map<std::string, int> cm{{"a", 1}};\nint z = cm["a"];
+ok|const std::map<std::string, int> cm{{"a", 1}};\nint z = cm.at("a");
+err|std::vector<bool> vb{true};\nbool& b = vb[0];
+--- prompt
+Рядки виконуються послідовно.
+
+{{CODE}}
+
+**А.** Що міститиме `v` після (1)? Чому в циклі не можна писати просто `v.erase(it); ++it;`?
+**Б.** Після (2): чи дійсний `p` і чому дорівнює `*p`? Чи змінилася б відповідь без `v.reserve(10)`?
+**В.** Після (3) і (4): чому дорівнюють `zero` і `m.size()`? Перелічіть вміст `m` у порядку обходу. Чи можна написати `cm["a"]` для `const std::map`?
+**Г.** Після (5): чому дорівнює `vb[0]`? Який тип має `x` і чому не можна написати `bool& b = vb[0];`?
+**Д.** Після (6) виконано `r = 20;`. Чи це коректно, і чому дорівнює `dq[2]`? Які ітератори `dq` стали недійсними?
+--- answer
+А: 1 3 5. erase робить недійсними ітератори на стерті й наступні елементи, зокрема it; erase повертає ітератор на наступний елемент — його й треба використати. Б: так, дійсний: size 4 < capacity ≥ 10, перевиділення немає; *p = 1. Без reserve відповідь залежала б від поточної місткості (після конструктора {1..6} вона 6, тому push_back у ній ще вмістився б, але це не гарантовано стандартом у загальному випадку). В: zero = true, size = 3: operator[] вставляє ключ "c" зі значенням 0, а find нічого не вставляє. Вміст: a 2, b 0, c 0 (map упорядкований за ключем). Для const map operator[] немає — треба at() або find(). Г: 0: x має тип std::vector<bool>::reference — проксі на біт, присвоєння змінює vb[0]. Посилання bool& на окремий біт неможливе — operator[] повертає проксі за значенням. Д: так: push_front у deque робить недійсними всі ітератори, але посилання на елементи лишаються дійсними. dq[2] = 20 (той самий елемент, тепер з індексом 2).
+--- explain
+**Чому.** `vector::erase` зсуває хвіст і інвалідує ітератори від місця стирання. Правильний шаблон — `it = v.erase(it)` або `std::erase_if(v, pred)` (C++20).
+
+`push_back` інвалідує вказівники лише при перевиділенні, тобто коли `size() == capacity()`. Після `reserve(10)` місце є.
+
+`map::operator[]` — це «знайди або встав значення за замовчуванням»; тому він неконстантний. `vector<bool>` зберігає біти, тож `operator[]` повертає проксі-об'єкт, і `auto` копіює проксі, а не `bool`.
+
+`deque` при вставці на кінці інвалідує ітератори, але не посилання, бо елементи не переміщуються між блоками.
+
+**Перевірено:** вивід `135 111 131a2b0c0 0 20` (GCC і Clang, ASan без помилок); `cm["a"]` і `bool& b = vb[0]` — помилки компіляції.
+
+**Типова помилка:** вважати, що `m["c"] == 0` лише «перевіряє», або що `x = false` змінює копію, а `vb[0]` лишається `1`.
+--- sources
+[Лекція 21, «erase»], [Лекція 21, «Інвалідація ітераторів»], [Лекція 21, «vector<bool> — 1»], [Лекція 23, «Двохстороння черга — std::deque»], https://en.cppreference.com/w/cpp/container/map/operator_at, https://en.cppreference.com/w/cpp/container/deque/push_front
+
+=== q88
+topic: Ranges, модулі, рефлексія
+lecture: 32
+level: 4
+kind: Понад іспит · лінивість views: скільки разів викликано предикат
+root: 0
+weight: 1.0
+--- show
+int nf = 0, nt = 0;
+auto r = std::views::iota(1, 11)
+       | std::views::filter([&](int x) { ++nf; return x % 3 == 0; })
+       | std::views::transform([&](int x) { ++nt; return x * x; })
+       | std::views::take(2);
+// (I)
+for (int x : r) print(x);
+// (II)
+for (int x : r) print(x);
+// (III)
+--- code
+#include <algorithm>
+#include <iostream>
+#include <ranges>
+#include <vector>
+int main() {
+    int nf = 0, nt = 0;
+    auto r = std::views::iota(1, 11)
+           | std::views::filter([&](int x) { ++nf; return x % 3 == 0; })
+           | std::views::transform([&](int x) { ++nt; return x * x; })
+           | std::views::take(2);
+    std::cout << nf << nt << ' ';
+    for (int x : r) std::cout << x << ' ';
+    std::cout << nf << ' ' << nt << ' ';
+    for (int x : r) std::cout << x << ' ';
+    std::cout << nf << ' ' << nt << ' ';
+    std::vector<int> w{5, 3, 8, 1};
+    std::ranges::sort(w, std::ranges::greater{}, [](int a) { return a % 4; });
+    for (int e : w) std::cout << e;
+    std::cout << '\n';
+}
+--- expect
+00 9 36 9 2 9 36 15 4 3518
+--- cases
+err|auto it = std::ranges::find(std::vector<int>{1, 2, 3}, 2);\nint x = *it;
+ok|std::vector<int> v{1, 2, 3};\nauto it = std::ranges::find(v, 2);\nint x = *it;
+err|std::vector<int> v{3, 1};\nstd::sort(v | std::views::reverse);
+--- prompt
+Функція `print(x)` виводить `x` і пробіл.
+
+{{CODE}}
+
+**А.** Чому дорівнюють `nf` і `nt` у точці (I)? Чому?
+**Б.** Що виведе перший цикл і чому дорівнюють `nf`, `nt` у точці (II)? Поясніть, чому `nf` більше за 6, хоча останній знайдений елемент — 6.
+**В.** Що виведе другий цикл і чому дорівнюють `nf`, `nt` у точці (III)? Чому приріст `nf` у другому проході менший, ніж у першому?
+**Г.** Дано `std::vector<int> w{5, 3, 8, 1};` і `std::ranges::sort(w, std::ranges::greater{}, [](int a) { return a % 4; });`. Що міститиме `w`? Яку роль відіграє третій аргумент? Чи гарантовано порядок елементів з однаковим ключем?
+**Д.** Чому не компілюється `auto it = std::ranges::find(std::vector<int>{1, 2, 3}, 2); int x = *it;`?
+--- answer
+А: 0 і 0 — views ліниві, побудова конвеєра нічого не обчислює. Б: 9 36; nf = 9, nt = 2. Пошук першого елемента перевіряє 1, 2, 3 (3 виклики), наступного — 4, 5, 6 (ще 3). take(2) не знає розміру фільтра, тож після другого елемента цикл ще робить ++it: ітератор фільтра шукає далі 7, 8, 9 (ще 3), і лише потім лічильник take показує кінець. transform викликається лише при розіменуванні — 2 рази. В: 9 36; nf = 15, nt = 4. filter_view кешує результат begin(), тому пошук першого елемента (1, 2, 3) не повторюється: +3 до 6 і +3 до 9 — разом +6. Г: 1 5 3 8 за ключами 1, 1, 3, 0 у спадному порядку ключів: спершу ключ 3 (3), потім ключ 1 (5 і 1), потім ключ 0 (8) — тобто 3, {5, 1}, 8. Третій аргумент — проєкція: порівнюються a % 4, а переставляються самі елементи. ranges::sort не стабільний: порядок 5 і 1 не гарантовано (для гарантії — ranges::stable_sort). Д: find з тимчасовим вектором повертає std::ranges::dangling замість ітератора — розіменувати його не можна, бо вектор уже знищено.
+--- explain
+**Чому.** Views описують обчислення, а не виконують його. Кожен крок `for` викликає `begin()`, `*it`, `++it`, `it != end`. Ітератор `filter_view` на `++` сам шукає наступний підхожий елемент — тому зайвий `++` після другого елемента коштує ще трьох викликів предиката.
+
+`filter_view::begin()` кешується після першого виклику (щоб begin() був амортизовано O(1)), тому другий прохід починає одразу з 3.
+
+Для проєкції ключі `5 % 4 = 1`, `3 % 4 = 3`, `8 % 4 = 0`, `1 % 4 = 1`; за спаданням ключів: 3, потім 5 і 1, потім 8. Перевірена реалізація дає `3518`, але порядок 5 і 1 стандарт не фіксує.
+
+**Перевірено:** вивід `00 9 36 9 2 9 36 15 4 3518` (GCC і Clang з libstdc++); `ranges::find` з тимчасовим вектором — помилка компіляції.
+
+**Типова помилка:** у точці (II) відповісти `nf = 6` або `nt = 10`; вважати, що в другому проході все обчислюється з нуля.
+--- sources
+[Лекція 32, «Ідея»], [Лекція 32, «Композиція»], [Лекція 32, «Projections»], https://en.cppreference.com/w/cpp/ranges/filter_view, https://en.cppreference.com/w/cpp/ranges/take_view, https://en.cppreference.com/w/cpp/ranges/dangling
+
+=== q71
+topic: Шаблони
+lecture: 17
+level: 3
+kind: Таблиця «коректно? / T / значення»
+root: 24
+weight: 2.0
+--- show
+template <typename T>
+T maxv(T a, T b) { return a > b ? a : b; }
+
+template <typename T, typename U>
+auto add(T a, U b) { return a + b; }
+
+template <typename T, std::size_t N>
+constexpr std::size_t len(T (&)[N]) { return N; }
+
+template <auto N>
+constexpr auto twice = N * 2;
+
+template <typename T>
+void byref(T& x);
+--- code
+#include <cstddef>
+#include <iostream>
+#include <type_traits>
+template <typename T>
+T maxv(T a, T b) { return a > b ? a : b; }
+template <typename T, typename U>
+auto add(T a, U b) { return a + b; }
+template <typename T, std::size_t N>
+constexpr std::size_t len(T (&)[N]) { return N; }
+template <auto N>
+constexpr auto twice = N * 2;
+template <typename T>
+int byref(T&) { return std::is_same_v<T, const int> ? 1 : 0; }
+int main() {
+    int arr[5]{};
+    const int c = 4;
+    static_assert(std::is_same_v<decltype(add(1u, -2)), unsigned>);
+    static_assert(std::is_same_v<decltype(twice<'a'>), const int>);
+    std::cout << maxv(3, 7) << ' ' << maxv<double>(3, 7.5) << ' ' << add('a', 1) << ' ' << add(1u, -2) << ' ' << len(arr) << ' ' << twice<'a'> << ' ' << byref(c) << '\n';
+}
+--- expect
+7 7.5 98 4294967295 5 194 1
+--- cases
+err|auto x = maxv(3, 7.5);
+ok|auto x = maxv<double>(3, 7.5);
+err|int arr[5]{};\nint* p = arr;\nauto n = len(p);
+err|int n = 3;\nauto x = twice<n>;
+ok|const int c = 4;\nbyref(c);
+--- prompt
+Вважайте, що `unsigned int` має 32 біти.
+
+{{CODE}}
+
+**А.** Заповніть таблицю. Якщо рядок не компілюється, напишіть «помилка» і причину.
+
+| Вираз | Коректно? | Виведені параметри | Значення |
+|---|---|---|---|
+| `maxv(3, 7)` |  |  |  |
+| `maxv(3, 7.5)` |  |  |  |
+| `maxv<double>(3, 7.5)` |  |  |  |
+| `add('a', 1)` |  |  |  |
+| `add(1u, -2)` |  |  |  |
+
+**Б.** Дано `int arr[5]{}; int* p = arr;`. Чому дорівнює `len(arr)`? Чому `len(p)` не компілюється?
+**В.** Чому дорівнює `twice<'a'>` і який у нього тип? Чи можна написати `int n = 3; twice<n>`?
+**Г.** Дано `const int c = 4;`. Який `T` виведе `byref(c)`? Чи може `T&` прив'язатися до константи?
+--- answer
+А: 7 — T = int; помилка — конфлікт виведення: з 3 T = int, з 7.5 T = double, неявних перетворень під час виведення немає; 7.5 — T = double задано явно, 3 перетворюється на 3.0; 98 — T = char, U = int, результат int (char просувається); 4294967295 — T = unsigned, U = int, результат unsigned: −2 перетворюється на 2^32 − 2, сума 2^32 − 1. Б: 5 — N виводиться з типу int[5], бо масив передано за посиланням; p — вказівник, розміру в типі немає, шаблон T(&)[N] не підходить. В: 194, тип const int (N — char 'a' = 97, N * 2 — int; змінна constexpr — const). Ні: аргумент шаблону має бути константним виразом. Г: T = const int, параметр const int& — константність стає частиною T, тому прив'язка коректна.
+--- explain
+**Чому.** Під час виведення `T` не виконуються неявні перетворення: кожен аргумент дає свій варіант `T`, і вони мусять збігтися. Явно заданий `T` знімає проблему — далі звичайні перетворення аргументів.
+
+`add` повертає тип виразу `a + b` після звичайних арифметичних перетворень: `char + int → int`, `unsigned + int → unsigned`.
+
+Масив, переданий за посиланням `T (&)[N]`, не розпадається на вказівник, тому `N` відомий компілятору. Для `T&` з `const int` виводиться `T = const int` — так шаблон зберігає константність.
+
+**Перевірено:** вивід `7 7.5 98 4294967295 5 194 1`; `maxv(3, 7.5)`, `len(p)`, `twice<n>` — помилки в GCC і Clang.
+
+**Типова помилка:** для `maxv(3, 7.5)` відповісти «7.5, бо 3 перетвориться на double»; для `add(1u, -2)` — «−1».
+--- sources
+[Лекція 17, «Шаблон функції — приклад»], [Лекція 17, «Складніші випадки виведення типів»], [Лекція 16, «Коротко про перетворення типів»], https://en.cppreference.com/w/cpp/language/template_argument_deduction, https://en.cppreference.com/w/cpp/language/template_parameters
+
+=== q73
+topic: Спеціалізація та перевантаження шаблонів
+lecture: 17
+level: 3
+kind: Часткова спеціалізація для масивів, вказівників і const
+root: 24
+weight: 1.0
+--- show
+template <typename T>
+struct Rank { static constexpr int value = 0; };
+template <typename T>
+struct Rank<T[]> { static constexpr int value = 1 + Rank<T>::value; };
+template <typename T, std::size_t N>
+struct Rank<T[N]> { static constexpr int value = 1 + Rank<T>::value; };
+
+template <typename T>
+struct Strip { using type = T; };                          // (1)
+template <typename T>
+struct Strip<const T> { using type = T; };                 // (2)
+template <typename T>
+struct Strip<T*> { using type = typename Strip<T>::type; }; // (3)
+--- code
+#include <cstddef>
+#include <iostream>
+#include <type_traits>
+template <typename T>
+struct Rank { static constexpr int value = 0; };
+template <typename T>
+struct Rank<T[]> { static constexpr int value = 1 + Rank<T>::value; };
+template <typename T, std::size_t N>
+struct Rank<T[N]> { static constexpr int value = 1 + Rank<T>::value; };
+template <typename T>
+struct Strip { using type = T; };
+template <typename T>
+struct Strip<const T> { using type = T; };
+template <typename T>
+struct Strip<T*> { using type = typename Strip<T>::type; };
+template <typename A, typename B>
+constexpr int same = std::is_same_v<A, B>;
+int main() {
+    std::cout << Rank<int[2][3]>::value << Rank<int[]>::value << Rank<int*>::value << Rank<int[][4]>::value << ' ';
+    std::cout << same<Strip<const int*>::type, int> << same<Strip<int* const>::type, int*> << same<Strip<const int* const>::type, const int*> << same<Strip<int**>::type, int> << '\n';
+}
+--- expect
+2102 1111
+--- cases
+err|int x = Rank<int[0]>::value;
+ok|Strip<const volatile int>::type* p = nullptr;
+--- prompt
+{{CODE}}
+
+**А.** Чому дорівнюють `Rank<int[2][3]>::value`, `Rank<int[]>::value`, `Rank<int*>::value` і `Rank<int[][4]>::value`? Опишіть ланцюжок спеціалізацій для першого.
+**Б.** Яку версію (1)–(3) обере компілятор і який буде `type`?
+
+| Тип | Версія | `type` |
+|---|---|---|
+| `Strip<const int*>` |  |  |
+| `Strip<int* const>` |  |  |
+| `Strip<const int* const>` |  |  |
+| `Strip<int**>` |  |  |
+
+**В.** Чому `Strip<int* const>` не обирає (3), хоча це вказівник? Чому `Strip<const int* const>::type` не дорівнює `int`?
+**Г.** Чи коректне `Rank<int[0]>`? Чому?
+--- answer
+А: 2, 1, 0, 2. int[2][3] — масив з 2 елементів типу int[3]: Rank<int[3]> + 1 → (Rank<int> + 1) + 1 = 2. Вказівник — не масив, підходить лише первинний шаблон. Б: (3), int — T = const int, далі Strip<const int> → (2) → int; (2), int* — T = int*, const знято один раз; (2), const int* — знято лише верхній const, (2) не рекурсивна; (3), int — T = int*, далі знову (3) з T = int, далі (1). В: у int* const константний сам вказівник; шаблон T* зіставляється з типом без верхнього const, тому підходить лише const T з T = int*. (2) знімає const і зупиняється — рекурсії в ній немає. Г: ні: масив нульового розміру в стандартному C++ некоректний (з -pedantic-errors це помилка).
+--- explain
+**Чому.** Часткова спеціалізація — це зразок, з яким компілятор зіставляє тип. Кілька зразків можуть підійти, і тоді перемагає вужчий; тут для кожного типу підходить рівно один або (1) разом з одним вужчим.
+
+`const int*` — «вказівник на const int» (const стосується `int`), `int* const` — «константний вказівник на int». Зразок `T*` не містить верхнього `const`, тому `int* const` до нього не підходить.
+
+Рекурсія `Rank<T[N]>` → `Rank<T>` знімає по одному виміру масиву за крок.
+
+**Перевірено:** вивід `2102 1111`; `Rank<int[0]>` — помилка в GCC і Clang з `-pedantic-errors`.
+
+**Типова помилка:** вважати, що `Strip<int* const>` іде у (3) і дає `int`, або що `Rank<int*>` дорівнює 1.
+--- sources
+[Лекція 17, «Часткова спеціалізація»], https://en.cppreference.com/w/cpp/language/partial_specialization, https://en.cppreference.com/w/cpp/types/rank
+
+=== q75
+topic: Концепції
+lecture: 33
+level: 3
+kind: Таблиця «задовольняє?» + обмежені перевантаження з auto
+root: 0
+weight: 1.0
+--- show
+template <typename T>
+concept Printable = requires(std::ostream& os, T x) { os << x; };
+template <typename T>
+concept Incrementable = requires(T x) { ++x; x++; };
+template <typename T>
+concept HasBegin = requires(T& t) { t.begin(); };
+
+const char* show(Printable auto) { return "P"; }
+const char* show(auto) { return "any"; }
+--- code
+#include <concepts>
+#include <iostream>
+#include <string>
+#include <vector>
+template <typename T>
+concept Printable = requires(std::ostream& os, T x) { os << x; };
+template <typename T>
+concept Incrementable = requires(T x) { ++x; x++; };
+template <typename T>
+concept HasBegin = requires(T& t) { t.begin(); };
+const char* show(Printable auto) { return "P"; }
+const char* show(auto) { return "any"; }
+int main() {
+    std::cout << show(1) << ' ' << show(std::vector<int>{}) << ' ' << show(std::string("s")) << ' ';
+    std::cout << Incrementable<int*> << Incrementable<bool> << Incrementable<const int> << Incrementable<double> << ' ';
+    std::cout << HasBegin<int[3]> << HasBegin<std::string> << HasBegin<const std::vector<int>> << ' ';
+    std::cout << std::integral<bool> << std::integral<char> << std::floating_point<int> << '\n';
+}
+--- expect
+P any P 1001 011 110
+--- prompt
+{{CODE}}
+
+**А.** Що повернуть `show(1)`, `show(std::vector<int>{})` і `show(std::string("s"))`? Чому для `show(1)` немає неоднозначності?
+**Б.** Заповніть таблицю «так / ні» і поясніть кожне «ні».
+
+| Тип | `Incrementable` | `HasBegin` |
+|---|---|---|
+| `int*` |  | — |
+| `bool` |  | — |
+| `const int` |  | — |
+| `double` |  | — |
+| `int[3]` | — |  |
+| `std::string` | — |  |
+| `const std::vector<int>` | — |  |
+
+**В.** Чи задовольняють `bool` і `char` концепцію `std::integral`? А `int` — `std::floating_point`?
+**Г.** Перепишіть `show(Printable auto)` трьома іншими способами застосувати концепцію.
+--- answer
+А: "P", "any", "P". Обидві версії придатні для int, але обмежена версія більш спеціалізована (її обмеження підсумовує відсутні обмеження другої), тож вона краща. Для vector оператора << немає — придатна лише show(auto). Б: Incrementable: int* — так; bool — ні (++ для bool прибрано в C++17); const int — ні (не можна змінювати); double — так. HasBegin: int[3] — ні (у масиву немає методу begin(), лише вільна std::begin); std::string — так; const std::vector<int> — так (є const-перевантаження begin()). В: так, так; ні. Г: template <Printable T> const char* show(T); template <typename T> requires Printable<T> const char* show(T); template <typename T> const char* show(T) requires Printable<T>;
+--- explain
+**Чому.** `requires (T x) { ++x; }` перевіряє, чи коректний вираз для параметра типу `T`. Для `const int` змінювати `x` не можна; для `bool` інкремент заборонено з C++17.
+
+Обмежений шаблон перемагає необмежений, якщо обидва однаково підходять за перетвореннями: «немає обмежень» підсумовується будь-яким обмеженням.
+
+`std::integral` — це `std::is_integral_v`, і `bool`, і `char` — цілі типи.
+
+**Перевірено:** вивід `P any P 1001 011 110` (GCC і Clang).
+
+**Типова помилка:** вважати, що `bool` інкрементний, або що в масиву є `begin()`.
+--- sources
+[Лекція 33, «Способи застосувати концепції»], [Лекція 33, «Впорядкування перевантажень за допомогою концепцій»], https://en.cppreference.com/w/cpp/language/requires, https://en.cppreference.com/w/cpp/concepts/integral
+
+=== q77
+topic: Успадкування й поліморфізм
+lecture: 14, 15
+level: 3
+kind: Доступ при успадкуванні, абстрактні класи, відсікання
+root: 0
+weight: 1.0
+--- show
+class Animal {
+public:
+    virtual ~Animal() = default;
+    virtual std::string sound() const = 0;
+    std::string twice() const { return sound() + sound(); }
+};
+class Dog : public Animal {
+public:
+    std::string sound() const override { return "w"; }
+};
+class Puppy : Dog {};
+struct Cat : Animal {
+    std::string sound() const override { return "m"; }
+};
+struct Lion : Cat {
+    std::string sound() const override { return "r"; }
+};
+std::string by_value(Cat c) { return c.sound(); }
+std::string by_ref(const Cat& c) { return c.sound(); }
+--- code
+#include <iostream>
+#include <string>
+class Animal {
+public:
+    virtual ~Animal() = default;
+    virtual std::string sound() const = 0;
+    std::string twice() const { return sound() + sound(); }
+};
+class Dog : public Animal {
+public:
+    std::string sound() const override { return "w"; }
+};
+class Puppy : Dog {};
+struct Cat : Animal {
+    std::string sound() const override { return "m"; }
+};
+struct Lion : Cat {
+    std::string sound() const override { return "r"; }
+};
+std::string by_value(Cat c) { return c.sound(); }
+std::string by_ref(const Cat& c) { return c.sound(); }
+int main() {
+    Lion l;
+    const Animal& a = l;
+    std::cout << a.twice() << ' ' << by_value(l) << ' ' << by_ref(l) << ' ' << Dog{}.twice() << '\n';
+}
+--- expect
+rr m r ww
+--- cases
+err|Animal a;
+err|Animal* p = new Puppy;
+ok|Lion l;\nAnimal& r = l;
+err|Puppy p;\nstd::string s = p.sound();
+ok|Animal* p = new Dog;\ndelete p;
+err|Cat c;\nLion* pl = &c;
+--- prompt
+{{CODE}}
+
+**А.** Що повернуть `a.twice()` (де `const Animal& a = l;` для `Lion l;`), `by_value(l)`, `by_ref(l)` і `Dog{}.twice()`?
+**Б.** Чому `by_value(l)` і `by_ref(l)` дають різне? Як називається те, що відбувається в `by_value`?
+**В.** Які рядки синтаксично коректні? Поясніть кожен некоректний.
+1. `Animal a;`
+2. `Animal* p = new Puppy;`
+3. `Lion l; Animal& r = l;`
+4. `Puppy p; p.sound();`
+5. `Cat c; Lion* pl = &c;`
+
+**Г.** Невіртуальний метод `twice()` викликає віртуальний `sound()`. Чий `sound()` буде викликано для `Lion`? Як називається такий прийом?
+--- answer
+А: "rr", "m", "r", "ww". Б: by_value приймає Cat за значенням: з Lion копіюється лише частина Cat (відсікання, slicing), динамічний тип копії — Cat. by_ref працює з тим самим об'єктом Lion. В: 1 — ні: Animal абстрактний (чиста віртуальна sound); 2 — ні: class Puppy : Dog — закрите успадкування за замовчуванням, перетворення на базовий клас недоступне ззовні; 3 — так; 4 — ні: через закрите успадкування sound() у Puppy закритий; 5 — ні: базовий вказівник не перетворюється на похідний неявно. Г: Lion::sound() — виклик з невіртуального методу базового класу все одно віртуальний (через this). Прийом — «шаблонний метод» (non-virtual interface).
+--- explain
+**Чому.** Для `class` успадкування за замовчуванням закрите, для `struct` — відкрите. За закритого успадкування зв'язок «є» прихований від зовнішнього коду, тому `Puppy*` не перетворюється на `Animal*`.
+
+Параметр за значенням створює новий об'єкт типу `Cat` копіювальним конструктором — частина `Lion` відкидається, vptr копії вказує на vtable `Cat`. Посилання зберігає динамічний тип.
+
+**Перевірено:** вивід `rr m r ww`; рядки 1, 2, 4, 5 — помилки в GCC і Clang.
+
+**Типова помилка:** `by_value(l)` → `r`, або вважати `class Puppy : Dog {}` відкритим успадкуванням.
+--- sources
+[Лекція 14, «Закрите успадкування»], [Лекція 14, «Зрізка»], [Лекція 15, «Абстрактні класи»], https://en.cppreference.com/w/cpp/language/derived_class, https://en.cppreference.com/w/cpp/language/abstract_class
+
+=== q79
+topic: Віртуальні функції та vtable
+lecture: 15
+level: 3
+kind: Віртуальні деструктори, override/final
+root: 0
+weight: 2.0
+--- show
+struct Res { ~Res() { std::cout << "~Res "; } };
+struct Base1 { ~Base1() { std::cout << "~B1 "; } };
+struct Der1 : Base1 { Res r; ~Der1() { std::cout << "~D1 "; } };
+struct Base2 { virtual ~Base2() { std::cout << "~B2 "; } };
+struct Der2 : Base2 { Res r; ~Der2() override { std::cout << "~D2 "; } };
+
+std::unique_ptr<Base2> p2 = std::make_unique<Der2>();
+p2.reset();                                   // (1)
+std::shared_ptr<Base1> s1 = std::make_shared<Der1>();
+s1.reset();                                   // (2)
+std::unique_ptr<Base1> u1 = std::make_unique<Der1>();
+u1.reset();                                   // (3)
+--- code
+#include <iostream>
+#include <memory>
+struct Res { ~Res() { std::cout << "~Res "; } };
+struct Base1 { ~Base1() { std::cout << "~B1 "; } };
+struct Der1 : Base1 { Res r; ~Der1() { std::cout << "~D1 "; } };
+struct Base2 { virtual ~Base2() { std::cout << "~B2 "; } };
+struct Der2 : Base2 { Res r; ~Der2() override { std::cout << "~D2 "; } };
+struct X { virtual void f(int) {} virtual void g() {} };
+int main() {
+    std::unique_ptr<Base2> p2 = std::make_unique<Der2>();
+    p2.reset();
+    std::cout << "| ";
+    std::shared_ptr<Base1> s1 = std::make_shared<Der1>();
+    s1.reset();
+    std::cout << '\n';
+}
+--- expect
+~D2 ~Res ~B2 | ~D1 ~Res ~B1 
+--- cases
+err|@struct Y : X { void f(long) override {} };
+err|@struct Y : X { void f(int) const override {} };
+ok|@struct Y : X { void f(int) override {} };
+err|@struct Y final : X {};\nstruct Z : Y {};
+err|@struct Y : X { void g() final {} };\nstruct Z : Y { void g() override {} };
+--- prompt
+{{CODE}}
+
+**А.** Що виведуть рядки (1) і (2)?
+**Б.** Чому (2) знищує `Der1` повністю, хоча деструктор `Base1` не віртуальний? Що можна сказати про (3)?
+**В.** Дано `struct X { virtual void f(int); virtual void g(); };`. Які з оголошень у похідних класах коректні? Для некоректних — причина.
+1. `struct Y : X { void f(long) override; };`
+2. `struct Y : X { void f(int) const override; };`
+3. `struct Y : X { void f(int) override; };`
+4. `struct Y final : X {}; struct Z : Y {};`
+5. `struct Y : X { void g() final; }; struct Z : Y { void g() override; };`
+
+**Г.** Що змінилося б у рядку 1, якби `override` не було?
+--- answer
+А: (1) ~D2 ~Res ~B2; (2) ~D1 ~Res ~B1. Б: make_shared<Der1> створює контрольний блок, що пам'ятає справжній тип і викликає delete для Der1*, навіть коли shared_ptr перетворено на shared_ptr<Base1>. (3) — невизначена поведінка: unique_ptr<Base1> викликає delete через Base1*, а деструктор не віртуальний — ~D1 і ~Res не гарантовано. В: 1 — ні: f(long) нічого не заміщує (інша сигнатура); 2 — ні: const змінює сигнатуру; 3 — так; 4 — ні: від final-класу не можна успадковуватися; 5 — ні: final-метод не можна заміщувати. Г: компілювалося б, але f(long) стала б новою функцією, яка приховує X::f(int) — виклик через X& пішов би в X::f.
+--- explain
+**Чому.** Порядок знищення: тіло деструктора похідного класу, потім його поля у зворотному порядку, потім база. Якщо `delete` іде через вказівник на базу, без віртуального деструктора компілятор не знає справжнього типу — невизначена поведінка.
+
+`shared_ptr` зберігає функцію видалення в контрольному блоці в момент створення з `Der1*`, тому знищує правильний тип. `unique_ptr<Base1>` за замовчуванням має `std::default_delete<Base1>` і цього не вміє.
+
+`override` просить компілятор перевірити, що функція справді заміщує віртуальну; без нього помилка сигнатури тихо створює нову функцію.
+
+**Перевірено:** вивід `~D2 ~Res ~B2 | ~D1 ~Res ~B1`; оголошення 1, 2, 4, 5 — помилки в GCC і Clang, 3 — коректне.
+
+**Типова помилка:** вважати, що рядок (2) друкує лише `~B1`, або що `override` «необов'язковий і ні на що не впливає».
+--- sources
+[Лекція 15, «Віртуальні деструктори»], [Лекція 15, «Контроль заміщення віртуальних функцій»], [Лекція 14, «Деструктори не успадковуються»], https://en.cppreference.com/w/cpp/language/override, https://en.cppreference.com/w/cpp/memory/shared_ptr/shared_ptr
+
+=== q81
+topic: Класи та час життя
+lecture: 11, 13, 18
+level: 3
+kind: Порядок полів, делегувальний конструктор, виключення
+root: 1
+weight: 2.0
+--- show
+struct Log {
+    char c;
+    explicit Log(char x) : c(x) { print('+', c); }
+    ~Log() { print('-', c); }
+};
+struct Widget {
+    Log b;
+    Log a;
+    int n;
+    Widget() : Widget(3) { print("W0"); }
+    Widget(int k) : a('a'), b('b'), n(k) {
+        print('W', n);
+        if (k < 0) throw 1;
+    }
+    Widget(char) : Widget(5) { throw 2; }
+    ~Widget() { print("~W"); }
+};
+int main() {
+    { Widget w; }
+    print('|');
+    try { Widget bad(-1); } catch (int) { print('c'); }
+    print('|');
+    try { Widget odd('x'); } catch (int) { print('c'); }
+}
+--- code
+#include <iostream>
+struct Log {
+    char c;
+    explicit Log(char x) : c(x) { std::cout << '+' << c; }
+    ~Log() { std::cout << '-' << c; }
+};
+struct Widget {
+    Log b;
+    Log a;
+    int n;
+    Widget() : Widget(3) { std::cout << "W0"; }
+    Widget(int k) : a('a'), b('b'), n(k) {
+        std::cout << 'W' << n;
+        if (k < 0) throw 1;
+    }
+    Widget(char) : Widget(5) { throw 2; }
+    ~Widget() { std::cout << "~W"; }
+};
+int main() {
+    { Widget w; }
+    std::cout << '|';
+    try { Widget bad(-1); } catch (int) { std::cout << 'c'; }
+    std::cout << '|';
+    try { Widget odd('x'); } catch (int) { std::cout << 'c'; }
+    std::cout << '\n';
+}
+--- expect
++b+aW3W0~W-a-b|+b+aW-1-a-bc|+b+aW5~W-a-bc
+--- prompt
+Функція `print(...)` виводить аргументи підряд без пробілів.
+
+{{CODE}}
+
+**А.** Що виведе блок `{ Widget w; }`? Чому `b` створюється раніше за `a`, хоча в списку ініціалізації `a` стоїть першим?
+**Б.** Що виведе `Widget bad(-1)`? Чому `~W` не друкується, а `-a-b` — друкуються?
+**В.** Що виведе `Widget odd('x')`? Чому тут `~W` друкується, хоча конструктор теж кинув виключення?
+**Г.** Яке попередження дасть GCC з `-Wall` для цього класу і як його прибрати?
+--- answer
+А: +b+aW3W0~W-a-b. Поля ініціалізуються в порядку оголошення в класі (b, потім a), порядок у списку ініціалізації ігнорується; делегувальний конструктор спершу повністю виконує Widget(3), потім своє тіло. Знищення — у зворотному порядку: тіло ~W, потім a, потім b. Б: +b+aW-1-a-bc. Конструктор не завершився — об'єкт не вважається створеним, його деструктор не викликається; але вже створені поля знищуються автоматично у зворотному порядку. В: +b+aW5~W-a-bc. Після завершення цільового конструктора Widget(5) об'єкт уже вважається створеним; якщо далі кидає тіло делегувального конструктора, викликається повний деструктор. Г: -Wreorder: «a буде ініціалізовано після b»; переставте ініціалізатори в порядку оголошення: b('b'), a('a'), n(k).
+--- explain
+**Чому.** Порядок ініціалізації визначає лише порядок оголошення полів — так деструктор може знищувати їх у точно зворотному порядку.
+
+Якщо конструктор кидає, знищуються лише повністю створені підоб'єкти. Для делегувального конструктора стандарт вважає об'єкт створеним, щойно закінчився **цільовий** конструктор, тому виключення з тіла делегувального викликає `~Widget()`.
+
+**Перевірено:** вивід `+b+aW3W0~W-a-b|+b+aW-1-a-bc|+b+aW5~W-a-bc` (GCC і Clang); GCC з `-Wall` попереджає `-Wreorder`.
+
+**Типова помилка:** `+a+b…` за порядком у списку ініціалізації; `~W` у сценарії `bad(-1)`.
+--- sources
+[Лекція 11, «Список ініціалізації»], [Лекція 11, «Деструктори»], [Лекція 18, «Використання виключень»], https://en.cppreference.com/w/cpp/language/constructor#Delegating_constructor, https://en.cppreference.com/w/cpp/language/function-try-block
+
+=== q83
+topic: Динамічна пам'ять і розумні вказівники
+lecture: 31
+level: 3
+kind: Стан після операції · unique_ptr: move, release, reset, масив, deleter
+root: 28
+weight: 2.0
+--- show
+struct T {
+    int id;
+    explicit T(int i) : id(i) { print('+', id); }
+    ~T() { print('-', id); }
+};
+int main() {
+    auto a = std::make_unique<T>(1);
+    auto b = std::move(a);                     // (I)
+    T* raw = b.release();                      // (II)
+    std::unique_ptr<T> c(raw);
+    c.reset(new T(2));                         // (III)
+    std::unique_ptr<T[]> arr(new T[2]{T(3), T(4)});
+    auto del = [](T* p) { print('D'); delete p; };
+    std::unique_ptr<T, decltype(del)> d(new T(5), del);
+}                                              // (IV)
+--- code
+#include <iostream>
+#include <memory>
+#include <utility>
+struct T {
+    int id;
+    explicit T(int i) : id(i) { std::cout << '+' << id; }
+    ~T() { std::cout << '-' << id; }
+};
+int main() {
+    {
+        auto a = std::make_unique<T>(1);
+        auto b = std::move(a);
+        std::cout << (a == nullptr);
+        T* raw = b.release();
+        std::cout << (b == nullptr);
+        std::unique_ptr<T> c(raw);
+        c.reset(new T(2));
+        std::unique_ptr<T[]> arr(new T[2]{T(3), T(4)});
+        auto del = [](T* p) { std::cout << 'D'; delete p; };
+        std::unique_ptr<T, decltype(del)> d(new T(5), del);
+        std::cout << '|';
+    }
+    std::cout << '\n';
+}
+--- expect
++111+2-1+3+4+5|D-5-4-3-2
+--- cases
+err|auto c = std::make_unique<T>(1);\nstd::unique_ptr<T> e = c;
+ok|auto c = std::make_unique<T>(1);\nstd::unique_ptr<T> e = std::move(c);
+ok|auto c = std::make_unique<T>(1);\nstd::shared_ptr<T> s = std::move(c);
+err|std::unique_ptr<T> u = std::make_shared<T>(1);
+--- prompt
+Функція `print(...)` виводить аргументи підряд.
+
+{{CODE}}
+
+**А.** Хто володіє об'єктом `T(1)` після (I)? Після (II)? Чи знищено `T(1)` у (II)?
+**Б.** Що виведе (III) і в якому порядку? Чому новий об'єкт створюється раніше, ніж знищується старий?
+**В.** Що виведе (IV)? Поясніть порядок і чому для `arr` викликаються обидва деструктори.
+**Г.** Які рядки коректні?
+1. `std::unique_ptr<T> e = c;`
+2. `std::unique_ptr<T> e = std::move(c);`
+3. `std::shared_ptr<T> s = std::move(c);`
+4. `std::unique_ptr<T> u = std::make_shared<T>(1);`
+
+**Д.** Що сталося б, якби після (II) ми не створили `c` з `raw`?
+--- answer
+А: після (I) — b (a порожній); після (II) — ніхто: release() лише віддає сирий вказівник і обнуляє b, нічого не знищує. Б: +2-1: аргумент new T(2) обчислюється до виклику reset, потім reset зберігає новий вказівник і видаляє старий. В: |D-5-4-3-2: локальні змінні знищуються у зворотному порядку оголошення — d (deleter друкує D, потім ~T), arr (unique_ptr<T[]> викликає delete[] — елементи у зворотному порядку: -4-3), c (-2); b і a порожні. Г: 1 — ні: копіювання заборонене; 2 — так; 3 — так: shared_ptr приймає володіння з unique_ptr&&; 4 — ні: зі спільного володіння в одноосібне перетворення немає. Д: витік T(1): ніхто не викликав би delete.
+--- explain
+**Чому.** `unique_ptr` — єдиний власник: переміщення передає вказівник і обнуляє джерело. `release()` відмовляється від володіння без знищення — відповідальність переходить до того, хто взяв вказівник. `reset(p)` спершу запам'ятовує `p`, потім видаляє старий об'єкт.
+
+Спеціалізація `unique_ptr<T[]>` викликає `delete[]`, який знищує всі елементи у зворотному порядку. Власний deleter входить у тип `unique_ptr`.
+
+**Перевірено:** вивід `+111+2-1+3+4+5|D-5-4-3-2` (GCC і Clang, ASan без витоків).
+
+**Типова помилка:** вважати, що `release()` знищує об'єкт, або писати `-3-4` для масиву.
+--- sources
+[Лекція 31, «std::unique_ptr»], [Лекція 31, «std::shared_ptr»], https://en.cppreference.com/w/cpp/memory/unique_ptr/release, https://en.cppreference.com/w/cpp/memory/unique_ptr/reset
+
+=== q85
+topic: Словникові типи
+lecture: 31
+level: 3
+kind: tuple і структурні прив'язки, any, span, optional
+root: 0
+weight: 1.0
+--- show
+std::tuple<int, std::string, double> t{1, "x", 2.5};
+auto [i, s, d] = t;
+i = 10;                                    // (1)
+auto& [ri, rs, rd] = t;
+ri = 20;                                   // (2)
+int a = 1, b = 2;
+std::tie(a, b) = std::pair(b, a);          // (3)
+std::any x = 5;                            // (4)
+int arr[]{1, 2, 3, 4};
+std::span<int> sp(arr, 3);
+sp.subspan(1)[0] = 9;                      // (5)
+std::optional<int> o;                      // (6)
+--- code
+#include <any>
+#include <iostream>
+#include <optional>
+#include <span>
+#include <string>
+#include <tuple>
+#include <utility>
+int main() {
+    std::tuple<int, std::string, double> t{1, "x", 2.5};
+    auto [i, s, d] = t;
+    i = 10;
+    std::cout << std::get<0>(t) << ' ';
+    auto& [ri, rs, rd] = t;
+    ri = 20;
+    std::cout << std::get<0>(t) << std::get<std::string>(t) << ' ';
+    int a = 1, b = 2;
+    std::tie(a, b) = std::pair(b, a);
+    std::cout << a << b << ' ';
+    std::any x = 5;
+    std::cout << std::any_cast<int>(x);
+    try {
+        long l = std::any_cast<long>(x);
+        std::cout << l;
+    } catch (const std::bad_any_cast&) {
+        std::cout << "bac";
+    }
+    int arr[]{1, 2, 3, 4};
+    std::span<int> sp(arr, 3);
+    sp.subspan(1)[0] = 9;
+    std::cout << ' ' << sp.size() << sp.subspan(1).size() << arr[1] << ' ';
+    std::optional<int> o;
+    std::cout << o.value_or(7);
+    try {
+        std::cout << o.value();
+    } catch (const std::bad_optional_access&) {
+        std::cout << "boa";
+    }
+    std::cout << '\n';
+}
+--- expect
+1 20x 21 5bac 329 7boa
+--- cases
+err|std::tuple<int, int> p{1, 2};\nint v = std::get<int>(p);
+ok|std::tuple<int, long> p{1, 2};\nint v = std::get<int>(p);
+err|std::tuple<int, int> p{1, 2};\nauto [m] = p;
+--- prompt
+Рядки виконуються послідовно.
+
+{{CODE}}
+
+**А.** Чому дорівнює `std::get<0>(t)` після (1)? Після (2)? Поясніть різницю між двома структурними прив'язками.
+**Б.** Чому дорівнюють `a` і `b` після (3)? Чому це працює, хоча `std::tie` повертає кортеж посилань?
+**В.** Після (4): що поверне `std::any_cast<int>(x)` і що станеться в `std::any_cast<long>(x)`?
+**Г.** Після (5): чому дорівнюють `sp.size()`, `sp.subspan(1).size()` і `arr[1]`? Чи володіє `span` даними?
+**Д.** Після (6): що повернуть `o.value_or(7)` і `o.value()`?
+**Е.** Які рядки коректні: `std::get<int>(std::tuple<int, int>{})`; `std::get<int>(std::tuple<int, long>{})`; `auto [m] = std::tuple<int, int>{};`?
+--- answer
+А: 1, потім 20. auto [i, s, d] = t копіює кортеж у прихований об'єкт, і i — ім'я елемента копії; auto& [...] прив'язує імена до елементів самого t. Б: a = 2, b = 1: std::pair(b, a) спершу копіює значення (2, 1) у тимчасову пару, потім присвоюється через посилання в tie. В: 5; кидається std::bad_any_cast — any_cast вимагає точного типу, long ≠ int. Г: 3, 2, 9 — span лише вікно на чужий масив, зміна через span змінює arr. Д: 7; value() на порожньому optional кидає std::bad_optional_access. Е: 1 — ні: тип int зустрічається двічі — неоднозначно; 2 — так; 3 — ні: кількість імен мусить дорівнювати кількості елементів.
+--- explain
+**Чому.** Структурна прив'язка спершу створює прихований об'єкт `auto e = t;` (або `auto& e = t;`), а імена стають псевдонімами його елементів. Тому кваліфікатор біля `auto` визначає, копія це чи посилання.
+
+`std::any_cast<T>` не робить перетворень — лише перевіряє, що збережено саме `T`. `std::span` не володіє пам'яттю: це вказівник і розмір.
+
+**Перевірено:** вивід `1 20x 21 5bac 329 7boa` (GCC і Clang); `get<int>` для `tuple<int, int>` і `auto [m]` — помилки компіляції.
+
+**Типова помилка:** вважати, що `i = 10` змінює `t`, або що `any_cast<long>` поверне 5.
+--- sources
+[Лекція 31, «vocabulary types»], [Лекція 31, «std::span (C++20)»], [Лекція 31, «Доступ до збереженого значення – 2»], https://en.cppreference.com/w/cpp/language/structured_binding, https://en.cppreference.com/w/cpp/utility/any/any_cast
+
+=== q87
+topic: Контейнери й ітератори
+lecture: 21, 23
+level: 3
+kind: Розмір і місткість, стабільність ітераторів, вибір контейнера
+root: 19
+weight: 2.0
+--- show
+std::vector<int> v;
+v.reserve(8);
+v.resize(3);                               // (1)
+v.resize(5, 9);                            // (2)
+
+std::list<int> l{1, 2, 3};
+auto it = std::next(l.begin());
+l.push_front(0);
+l.erase(l.begin());                        // (3)
+
+std::set<int> s{5, 1, 5, 3};
+bool ins = s.insert(3).second;             // (4)
+
+std::unordered_map<int, int> um;
+um[1] = 10;
+int& r = um[1];
+for (int k = 2; k < 200; ++k) um[k] = k;   // (5)
+--- code
+#include <iostream>
+#include <iterator>
+#include <list>
+#include <set>
+#include <unordered_map>
+#include <vector>
+int main() {
+    std::vector<int> v;
+    v.reserve(8);
+    v.resize(3);
+    std::cout << v.size() << (v.capacity() >= 8) << ' ';
+    v.resize(5, 9);
+    for (int e : v) std::cout << e;
+    std::list<int> l{1, 2, 3};
+    auto it = std::next(l.begin());
+    l.push_front(0);
+    l.erase(l.begin());
+    std::cout << ' ' << *it << ' ';
+    std::set<int> s{5, 1, 5, 3};
+    bool ins = s.insert(3).second;
+    std::cout << s.size() << ins;
+    for (int e : s) std::cout << e;
+    std::unordered_map<int, int> um;
+    um[1] = 10;
+    std::size_t b0 = um.bucket_count();
+    int& r = um[1];
+    for (int k = 2; k < 200; ++k) um[k] = k;
+    std::cout << ' ' << r << (um.bucket_count() > b0) << '\n';
+}
+--- expect
+31 00099 2 30135 101
+--- prompt
+{{CODE}}
+
+**А.** Після (1) і (2): чому дорівнюють `v.size()`, елементи `v` і що можна сказати про `v.capacity()`? Чим `reserve` відрізняється від `resize`?
+**Б.** Після (3): чи дійсний `it` і чому дорівнює `*it`? Чи було б так само для `std::vector`?
+**В.** Після (4): чому дорівнюють `s.size()`, `ins` і порядок обходу `s`?
+**Г.** Після (5) таблиця `um` перехешувалась. Чи дійсне посилання `r` і чому дорівнює? А ітератори `um`?
+**Д.** Оберіть контейнер і коротко обґрунтуйте: (а) часті вставки в середину зі збереженням ітераторів на інші елементи; (б) пошук за ключем з обходом у порядку зростання; (в) додавання й видалення з обох кінців з доступом за індексом.
+--- answer
+А: (1) size 3, елементи 0 0 0, capacity ≥ 8; (2) size 5: 0 0 0 9 9. reserve змінює лише місткість (виділяє пам'ять без створення елементів), resize змінює кількість елементів (нові ініціалізуються значенням). Б: так, *it = 2: у list вставка й видалення інших елементів не інвалідують ітератори. У vector push_front немає, а вставка на початок (insert(begin())) зсуває елементи — ітератор став би недійсним. В: 3, false, 1 3 5: set зберігає унікальні ключі в порядку зростання; insert повертає пару (ітератор, чи вставлено). Г: так, r = 10: перехешування інвалідує ітератори, але не посилання й вказівники на елементи. Д: (а) std::list; (б) std::map / std::set — упорядковані; (в) std::deque.
+--- explain
+**Чому.** `reserve(n)` гарантує місткість не менше `n` без зміни `size()`. Точне значення `capacity()` стандарт не фіксує — лише «не менше».
+
+`list` — вузли, з'єднані вказівниками: вставка чи видалення змінює лише сусідні зв'язки, інші вузли не рухаються. У `unordered_map` вузли також окремі; перехешування переставляє лише списки кошиків, тому посилання лишаються дійсними, а ітератори — ні.
+
+**Перевірено:** вивід `31 00099 2 30135 101` (GCC і Clang, ASan без помилок).
+
+**Типова помилка:** після `reserve(8)` вважати `size() == 8`, або вважати, що перехешування робить недійсними посилання.
+--- sources
+[Лекція 21, «capacity — 1»], [Лекція 21, «Інвалідація ітераторів»], [Лекція 23, «Вставка елементів — 1»], https://en.cppreference.com/w/cpp/container#Iterator_invalidation, https://en.cppreference.com/w/cpp/container/unordered_map/rehash
+
+=== q89
+topic: Ranges, модулі, рефлексія
+lecture: 32, 34
+level: 3
+kind: Конвеєри views + модулі оглядово
+root: 0
+weight: 1.0
+--- show
+std::map<std::string, int> m{{"b", 2}, {"a", 1}, {"c", 3}};
+std::vector<int> v{4, 8, 15, 16, 23, 42};
+
+auto r1 = m | std::views::keys | std::views::reverse;
+auto r2 = v | std::views::take_while([](int x) { return x < 20; })
+            | std::views::drop(1);
+auto r3 = std::views::iota(1)
+        | std::views::transform([](int x) { return x * x; })
+        | std::views::filter([](int x) { return x % 2 == 1; })
+        | std::views::take(3);
+--- code
+#include <iostream>
+#include <map>
+#include <ranges>
+#include <string>
+#include <vector>
+int main() {
+    std::map<std::string, int> m{{"b", 2}, {"a", 1}, {"c", 3}};
+    std::vector<int> v{4, 8, 15, 16, 23, 42};
+    auto r1 = m | std::views::keys | std::views::reverse;
+    auto r2 = v | std::views::take_while([](int x) { return x < 20; }) | std::views::drop(1);
+    auto r3 = std::views::iota(1) | std::views::transform([](int x) { return x * x; }) | std::views::filter([](int x) { return x % 2 == 1; }) | std::views::take(3);
+    for (const auto& k : r1) std::cout << k;
+    std::cout << ' ';
+    for (int x : r2) std::cout << x << ',';
+    std::cout << ' ';
+    for (int x : r3) std::cout << x << ',';
+    v[2] = 1;
+    std::cout << ' ';
+    for (int x : r2) std::cout << x << ',';
+    std::cout << '\n';
+}
+--- expect
+cba 8,15,16, 1,9,25, 8,1,16,
+--- prompt
+{{CODE}}
+
+**А.** Що виведуть цикли по `r1`, `r2` і `r3`?
+**Б.** `std::views::iota(1)` нескінченна. Чому цикл по `r3` завершується? Що сталося б, якби `take(3)` стояв перед `filter`?
+**В.** Після `v[2] = 1;` знову обходимо `r2`. Що виведе цикл і чому view «бачить» зміну?
+**Г.** Модулі (без коду). Для кожного твердження — «так» чи «ні»:
+1. `import geometry;` робить видимими всі функції модуля, зокрема без `export`.
+2. Макрос, визначений у звичайному модулі, не потрапляє до того, хто його імпортує.
+3. `#include` можна писати в глобальному фрагменті модуля після `module;`.
+4. Модулі замінюють простори імен: два модулі не можуть експортувати однакове ім'я.
+5. Модулі пришвидшують виконання програми.
+--- answer
+А: cba; 8,15,16,; 1,9,25,. Б: take(3) зупиняє обхід після трьох елементів, а решту нескінченної послідовності ніхто не запитує — views ліниві. Якби take(3) стояв перед filter, бралися б 1, 4, 9, а з них лишилися б лише непарні: 1, 9. В: 8,1,16, — view не копіює дані, а щоразу читає v через ітератори. Г: 1 — ні, видно лише export; 2 — так; 3 — так; 4 — ні, простори імен лишаються потрібними; 5 — ні, пришвидшують лише збірку.
+--- explain
+**Чому.** `views::keys` бере перший елемент кожної пари (map упорядкований: a, b, c), `reverse` обходить навпаки. `take_while` зупиняється на першому елементі, що не задовольняє умову (23), `drop(1)` відкидає 4.
+
+Views — ліниві «окуляри» на чужі дані: вони не зберігають елементів, тож бачать зміни контейнера (поки той живий і не інвалідовано ітератори).
+
+Про модулі: `import` читає скомпільований інтерфейс, видно лише `export`, макроси не протікають; `#include` дозволено в глобальному фрагменті.
+
+**Перевірено:** вивід `cba 8,15,16, 1,9,25, 8,1,16,` (GCC і Clang). Пункт Г — теорія за лекцією 34, без компіляції.
+
+**Типова помилка:** вважати, що `iota(1)` спершу будує всю послідовність, або що `import` бачить усе.
+--- sources
+[Лекція 32, «Ідея»], [Лекція 32, «Композиція»], [Лекція 34, «Структура»], [Лекція 34, «Global module»], https://en.cppreference.com/w/cpp/ranges/take_while_view, https://en.cppreference.com/w/cpp/language/modules
+
+=== q90
+topic: Фундаментальні типи та перетворення
+lecture: 16
+level: 3
+kind: Таблиця «Вираз / Тип / Значення» + Г/П
+root: 18
+weight: 1.0
+--- show
+unsigned char a = 200, b = 100;
+short sh = -1;
+unsigned short us = 65535;
+
+auto s = a + b;
+unsigned char c = a + b;
+auto e = (sh == us);
+auto f = (-1 < 0u);
+auto g = 7 / 2 * 2.0;
+auto k = 10 % -3;
+auto n = -8 >> 1;
+--- code
+#include <iostream>
+#include <type_traits>
+int main() {
+    unsigned char a = 200, b = 100;
+    short sh = -1;
+    unsigned short us = 65535;
+    auto s = a + b;
+    unsigned char c = a + b;
+    auto e = (sh == us);
+    auto f = (-1 < 0u);
+    auto g = 7 / 2 * 2.0;
+    auto k = 10 % -3;
+    auto n = -8 >> 1;
+    static_assert(std::is_same_v<decltype(s), int>);
+    static_assert(std::is_same_v<decltype(g), double>);
+    static_assert(std::is_same_v<decltype(e), bool>);
+    std::cout << s << ' ' << +c << ' ' << e << f << ' ' << g << ' ' << k << ' ' << n << '\n';
+}
+--- expect
+300 44 00 6 1 -4
+--- cases
+ok|static_assert(sizeof(char) == 1);
+ok|static_assert(sizeof(short) <= sizeof(int) && sizeof(int) <= sizeof(long));
+--- prompt
+Вважайте, що `short` має 16 бітів, `int` — 32, `unsigned char` — 8.
+
+{{CODE}}
+
+**А.** Заповніть таблицю.
+
+| Змінна | Тип | Значення |
+|---|---|---|
+| `s` |  |  |
+| `c` |  |  |
+| `e` |  |  |
+| `f` |  |  |
+| `g` |  |  |
+| `k` |  |  |
+| `n` |  |  |
+
+**Б.** Чому `s` дорівнює 300, хоча обидва операнди — `unsigned char`? Чому `e` — `false`, хоча обидві змінні «складаються з одиниць»?
+**В.** Чому `f` — `false`? Як переписати порівняння, щоб воно було математично правильним?
+**Г.** Позначте **Г** (гарантовано стандартом) або **П** (залежить від платформи):
+1. `sizeof(char) == 1`
+2. `sizeof(int) == 4`
+3. `char` — знаковий тип
+4. `sizeof(short) <= sizeof(int)`
+5. `int` має щонайменше 16 бітів
+6. `sizeof(bool) == 1`
+--- answer
+А: s — int, 300; c — unsigned char, 44 (300 mod 256); e — bool, false; f — bool, false; g — double, 6 (7 / 2 = 3, потім 3 * 2.0); k — int, 1 (знак остачі — як у діленого); n — int, −4 (з C++20 зсув від'ємного вправо — арифметичний). Б: перед арифметикою типи, менші за int, просуваються до int: 200 + 100 = 300 без переповнення. У sh == us обидва операнди просуваються до int: −1 і 65535 — різні значення. В: −1 перетворюється на unsigned (4294967295), а це не менше за 0. Правильно: std::cmp_less(-1, 0u) (C++20) або порівнювати в знаковому типі. Г: 1 — Г; 2 — П; 3 — П; 4 — Г; 5 — Г; 6 — П.
+--- explain
+**Чому.** Цілочисельне просування: `bool`, `char`, `short` та їхні беззнакові варіанти, якщо всі їхні значення вміщуються в `int`, перетворюються на `int`. Тому `unsigned char + unsigned char` — `int`, а `unsigned short` (16 бітів) теж стає `int`, і −1 ≠ 65535.
+
+`int` і `unsigned int` одного рангу — тоді знаковий операнд стає беззнаковим. Присвоєння 300 у `unsigned char` — за модулем 256.
+
+З C++20 знакові цілі мають доповняльний код, і `>>` від'ємного числа визначено як арифметичний зсув.
+
+**Перевірено:** вивід `300 44 00 6 1 -4`; `static_assert` на типи `s`, `g`, `e` проходять (GCC і Clang).
+
+**Типова помилка:** `s = 44` («переповнення unsigned char»), `e = true`, `g = 7`.
+--- sources
+[Лекція 16, «Коротко про перетворення типів»], https://en.cppreference.com/w/cpp/language/implicit_conversion#Integral_promotion, https://en.cppreference.com/w/cpp/utility/intcmp, https://en.cppreference.com/w/cpp/language/types
+
+=== q91
+topic: Фундаментальні типи та перетворення
+lecture: 16
+level: 4
+kind: Понад мідтерм · типи літералів, переповнення, дійсні числа
+root: 18
+weight: 1.0
+--- show
+std::uint16_t x = 65535;
+auto y = x * x;                         // (1)
+auto z = x * 1u * x;                    // (2)
+auto lit = -2147483648;                 // (3)
+auto w = 0x7FFFFFFF + 1u;               // (4)
+auto sh = static_cast<unsigned>(-1) >> 28;   // (5)
+bool f1 = (16777217.0f == 16777216.0f); // (6)
+bool f2 = (0.1 + 0.2 == 0.3);           // (7)
+int big = 2147483647;
+int ov = big + 1;                       // (8)
+--- code
+#include <cstdint>
+#include <iostream>
+#include <type_traits>
+int main() {
+    std::uint16_t x = 65535;
+    auto z = x * 1u * x;
+    auto lit = -2147483648;
+    auto w = 0x7FFFFFFF + 1u;
+    auto sh = static_cast<unsigned>(-1) >> 28;
+    bool f1 = (16777217.0f == 16777216.0f);
+    bool f2 = (0.1 + 0.2 == 0.3);
+    static_assert(std::is_same_v<decltype(x * x), int>);
+    static_assert(std::is_same_v<decltype(z), unsigned>);
+    static_assert(std::is_same_v<decltype(lit), long>);
+    static_assert(std::is_same_v<decltype(w), unsigned>);
+    static_assert(std::is_same_v<decltype(0x80000000), unsigned>);
+    static_assert(std::is_same_v<decltype(2147483648), long>);
+    std::cout << z << ' ' << lit << ' ' << w << ' ' << sh << ' ' << f1 << f2 << '\n';
+}
+--- expect
+4294836225 -2147483648 2147483648 15 10
+--- prompt
+Платформа: x86-64 Linux: `int` — 32 біти, `long` — 64 біти, `float` і `double` — IEEE 754.
+
+{{CODE}}
+
+**А.** Який тип має `x * x` у (1)? Чи визначено значення `y`? Чому?
+**Б.** Чому (2) — коректне і чому дорівнює `z`?
+**В.** Який тип має `lit` у (3)? Чому не `int`, хоча −2147483648 — найменше значення `int`? А типи літералів `2147483648` і `0x80000000`?
+**Г.** Чому дорівнюють `w` у (4) і `sh` у (5)?
+**Д.** Чому дорівнюють `f1` у (6) і `f2` у (7)? Поясніть кожне.
+**Е.** Що можна сказати про (8)? Чим вона відрізняється від `unsigned u = 4294967295u; u + 1`?
+--- answer
+А: int — uint16_t просувається до int; 65535 · 65535 = 4294836225 > INT_MAX, тож знакове переповнення — невизначена поведінка, значення y не визначено. Б: множення на 1u переводить обчислення в unsigned, де арифметика за модулем 2^32: 4294836225 вміщується, z = 4294836225. В: long. −2147483648 — це унарний мінус, застосований до літерала 2147483648; той не вміщується в int, тому десятковий літерал отримує наступний тип зі списку int → long → long long, тобто long. 0x80000000 — unsigned int: шістнадцяткові літерали можуть ставати беззнаковими. Г: w = 2147483648 (unsigned); sh = 15 (0xFFFFFFFF зсунуте на 28 — чотири одиниці). Д: f1 = true: float має 24 біти мантиси, 16777217 = 2^24 + 1 не зображується і округлюється до 16777216; f2 = false: 0.1, 0.2 і 0.3 не зображуються точно, сума дає 0.30000000000000004. Е: (8) — знакове переповнення, невизначена поведінка (компілятор може вважати, що його не буває); беззнакове u + 1 визначено й дорівнює 0.
+--- explain
+**Чому.** Просування до `int` відбувається й тоді, коли воно шкодить: `uint16_t * uint16_t` рахується в `int` і може переповнитися. Тип десяткового літерала без суфікса — перший з `int`, `long`, `long long`, що вміщує значення; для шістнадцяткових до списку додаються беззнакові типи. Мінус — окремий оператор, а не частина літерала.
+
+`float` точно зображує цілі лише до 2^24. Двійкові дроби не зображують точно 0.1 — порівнювати `double` через `==` небезпечно.
+
+**Перевірено:** вивід `4294836225 -2147483648 2147483648 15 10`; `static_assert` на типи `x * x` (int), `lit` (long), `0x80000000` (unsigned), `2147483648` (long) проходять у GCC і Clang. Рядки (1) і (8) у перевірену програму не входять: це невизначена поведінка (UBSan її фіксує).
+
+**Типова помилка:** `x * x` — «unsigned, бо обидва беззнакові»; `lit` — `int`.
+--- sources
+[Лекція 16, «Коротко про перетворення типів»], https://en.cppreference.com/w/cpp/language/integer_literal, https://en.cppreference.com/w/cpp/language/operator_arithmetic#Overflows, https://en.cppreference.com/w/cpp/types/climits
+
+=== q92
+topic: Посилання, переміщення, forwarding
+lecture: 29
+level: 3
+kind: Категорії значень і вибір перевантаження
+root: 4
+weight: 1.0
+--- show
+const char* f(int&)        { return "L"; }
+const char* f(const int&)  { return "C"; }
+const char* f(int&&)       { return "R"; }
+
+int x = 1;
+const int cx = 2;
+int&& rr = 5;
+auto&& a = x;
+auto&& b = 5;
+--- code
+#include <iostream>
+#include <string>
+#include <type_traits>
+#include <utility>
+const char* f(int&) { return "L"; }
+const char* f(const int&) { return "C"; }
+const char* f(int&&) { return "R"; }
+int main() {
+    int x = 1;
+    const int cx = 2;
+    int&& rr = 5;
+    auto&& a = x;
+    auto&& b = 5;
+    static_assert(std::is_same_v<decltype(a), int&>);
+    static_assert(std::is_same_v<decltype(b), int&&>);
+    static_assert(std::is_same_v<decltype((x)), int&>);
+    static_assert(std::is_same_v<decltype(x), int>);
+    std::cout << f(x) << f(cx) << f(5) << f(std::move(x)) << f(std::move(cx)) << f(x + 0) << f(rr) << f(static_cast<int&&>(rr)) << f(b) << '\n';
+}
+--- expect
+LCRRCRLRL
+--- prompt
+{{CODE}}
+
+**А.** Що поверне кожен виклик?
+
+| Виклик | Результат |
+|---|---|
+| `f(x)` |  |
+| `f(cx)` |  |
+| `f(5)` |  |
+| `f(std::move(x))` |  |
+| `f(std::move(cx))` |  |
+| `f(x + 0)` |  |
+| `f(rr)` |  |
+| `f(static_cast<int&&>(rr))` |  |
+
+**Б.** Чому `f(rr)` обирає `int&`, хоча `rr` має тип `int&&`?
+**В.** Чому `f(std::move(cx))` не обирає `f(int&&)`? Що саме робить `std::move`?
+**Г.** Які типи мають `a` і `b` (`auto&& a = x; auto&& b = 5;`)? Що поверне `f(b)`?
+**Д.** Чим відрізняються `decltype(x)` і `decltype((x))`?
+--- answer
+А: L, C, R, R, C, R, L, R. Б: іменована змінна — завжди lvalue, незалежно від того, що її тип — rvalue-посилання; тип і категорія значення — різні речі. В: std::move — лише static_cast до T&&; для const int виходить const int&&, а int&& не може прив'язатися до константи, тому краща const int&. Г: a — int& (з lvalue x), b — int&& (з rvalue 5); f(b) — "L", бо b — ім'я, тобто lvalue. Д: decltype(x) — оголошений тип int; decltype((x)) — тип виразу-lvalue, тобто int&.
+--- explain
+**Чому.** Категорія значення — властивість **виразу**: ім'я змінної — lvalue, результат `std::move` чи `static_cast<T&&>` — xvalue, `x + 0` чи літерал — prvalue. Перевантаження обирається за категорією й константністю аргументу.
+
+`auto&&` — forwarding reference: з lvalue виводиться посилання на lvalue, з rvalue — на rvalue. `decltype` без дужок дає оголошений тип сутності, з дужками — тип виразу з урахуванням категорії.
+
+**Перевірено:** вивід `LCRRCRLRL`; `static_assert` на типи `a`, `b`, `decltype((x))` проходять (GCC і Clang).
+
+**Типова помилка:** `f(rr)` → `R`, `f(std::move(cx))` → `R`.
+--- sources
+[Лекція 29, «std::move()»], [Лекція 29, «Forwarding reference»], https://en.cppreference.com/w/cpp/language/value_category, https://en.cppreference.com/w/cpp/language/decltype
+
+=== q93
+topic: Посилання, переміщення, forwarding
+lecture: 29
+level: 4
+kind: Понад мідтерм · forward vs move, копіювання й елізія
+root: 3
+weight: 1.0
+--- show
+struct S {
+    S() {}
+    S(const S&) { print('c'); }
+    S(S&&) noexcept { print('m'); }
+};
+void sink(S) {}
+template <typename T> void relay(T&& x)      { sink(std::forward<T>(x)); }
+template <typename T> void relay_bad(T&& x)  { sink(x); }
+template <typename T> void relay_move(T&& x) { sink(std::move(x)); }
+S make() { return S{}; }
+
+int main() {
+    S a;
+    relay(a);            // (1)
+    relay(S{});          // (2)
+    relay_bad(S{});      // (3)
+    relay_move(a);       // (4)
+    S b = make();        // (5)
+    S c = std::move(make());   // (6)
+    const S d;
+    S e = std::move(d);  // (7)
+}
+--- code
+#include <iostream>
+#include <utility>
+struct S {
+    S() {}
+    S(const S&) { std::cout << 'c'; }
+    S(S&&) noexcept { std::cout << 'm'; }
+};
+void sink(S) {}
+template <typename T> void relay(T&& x) { sink(std::forward<T>(x)); }
+template <typename T> void relay_bad(T&& x) { sink(x); }
+template <typename T> void relay_move(T&& x) { sink(std::move(x)); }
+S make() { return S{}; }
+int main() {
+    S a;
+    relay(a);
+    std::cout << ' ';
+    relay(S{});
+    std::cout << ' ';
+    relay_bad(S{});
+    std::cout << ' ';
+    relay_move(a);
+    std::cout << ' ';
+    S b = make();
+    std::cout << '|';
+    S c = std::move(make());
+    std::cout << ' ';
+    const S d;
+    S e = std::move(d);
+    std::cout << '\n';
+}
+--- expect
+c m c m |m c
+--- prompt
+Функція `print(ch)` виводить символ. Між рядками у перевіреній версії друкується пробіл, перед (6) — `|`.
+
+{{CODE}}
+
+**А.** Що виведе кожен з рядків (1)–(4)? Для кожного вкажіть виведений `T`.
+**Б.** Чим небезпечний `relay_move(a)` для викликача, хоча він «працює швидше»?
+**В.** Що виведе (5)? Чому нічого не копіюється й не переміщується? Чи це оптимізація, на яку не можна покладатися?
+**Г.** Що виведе (6) і чому `std::move` тут шкодить?
+**Д.** Що виведе (7)? Чому `std::move` константного об'єкта копіює?
+--- answer
+А: (1) c — T = S&, forward повертає lvalue, sink копіює; (2) m — T = S, forward дає rvalue, переміщення; (3) c — x усередині — іменоване lvalue, без forward завжди копія; (4) m — T = S&, але std::move безумовно робить rvalue. Б: relay_move «краде» вміст a, хоча викликач передав lvalue і очікує, що a лишиться незмінним; після виклику a — у дійсному, але невизначеному стані. В: нічого: з C++17 повернення prvalue (return S{}) і ініціалізація з prvalue гарантовано без копії/переміщення — об'єкт створюється одразу в b; це правило мови, не оптимізація. Г: m: std::move(make()) перетворює prvalue на xvalue, і гарантована елізія зникає — потрібне переміщення. Д: c: std::move(d) дає const S&&, до S&& він не прив'язується, тож обирається S(const S&).
+--- explain
+**Чому.** `std::forward<T>(x)` повертає rvalue лише тоді, коли `T` — не посилання (тобто аргумент був rvalue). `std::move` перетворює на rvalue завжди. Тому в шаблонах з `T&&` для передачі далі пишуть `forward`, а `move` — лише для власних об'єктів, які більше не потрібні.
+
+З C++17 prvalue не «копіюється» — він ініціалізує цільовий об'єкт напряму. Будь-яке перетворення на xvalue (`std::move`) цю гарантію ламає.
+
+**Перевірено:** вивід `c m c m |m c` (GCC і Clang); у (5) конструктори копіювання й переміщення не викликаються.
+
+**Типова помилка:** (3) → `m` («аргумент же тимчасовий»), (5) → `m`, (7) → `m`.
+--- sources
+[Лекція 29, «Perfect forwarding»], [Лекція 29, «std::move()»], [Лекція 29, «Forwarding reference»], https://en.cppreference.com/w/cpp/language/copy_elision, https://en.cppreference.com/w/cpp/utility/forward
+
+=== q94
+topic: Ініціалізація: агрегати, звуження
+lecture: 28
+level: 3
+kind: Таблиця «Оголошення / Коректне? / Значення»
+root: 23
+weight: 2.0
+--- show
+std::vector<int> v1(3, 1);
+std::vector<int> v2{3, 1};
+std::vector<int> v3(3);
+std::vector<int> v4{3};
+std::string s1(3, 'a');
+std::string s2{3, 'a'};
+struct Agg { int a; double b; int c[2]; };
+Agg g{1};
+auto x1{5};
+auto x2 = {5};
+int w();
+--- code
+#include <initializer_list>
+#include <iostream>
+#include <string>
+#include <type_traits>
+#include <vector>
+struct Agg { int a; double b; int c[2]; };
+int main() {
+    std::vector<int> v1(3, 1);
+    std::vector<int> v2{3, 1};
+    std::vector<int> v3(3);
+    std::vector<int> v4{3};
+    std::string s1(3, 'a');
+    std::string s2{3, 'a'};
+    Agg g{1};
+    auto x1{5};
+    auto x2 = {5};
+    static_assert(std::is_same_v<decltype(x1), int>);
+    static_assert(std::is_same_v<decltype(x2), std::initializer_list<int>>);
+    std::cout << v1.size() << v2.size() << v3.size() << v4.size() << ' ' << v2[0] << v3[0] << ' ' << s1 << ' ' << s2.size() << int(s2[0]) << ' ' << g.b << g.c[1] << '\n';
+}
+--- expect
+3231 30 aaa 23 00
+--- cases
+ok|Agg h{.a = 1, .b = 2};
+err|Agg h{.b = 2, .a = 1};
+err|int w();\nint z = w + 1;
+ok|Agg h{1, 2.5, {3, 4}};
+err|Agg h{1, 2.5, {3, 4, 5}};
+--- prompt
+{{CODE}}
+
+**А.** Для кожного вектора вкажіть розмір і елементи: `v1(3, 1)`, `v2{3, 1}`, `v3(3)`, `v4{3}`. Яке правило вирішує різницю між `()` і `{}`?
+**Б.** Що містять `s1(3, 'a')` і `s2{3, 'a'}`? Чому `s2` має розмір 2?
+**В.** `Agg g{1};` — чому дорівнюють `g.b` і `g.c[1]`?
+**Г.** Які типи мають `x1` і `x2`?
+**Д.** Які рядки коректні? Поясніть некоректні.
+1. `Agg h{.a = 1, .b = 2};`
+2. `Agg h{.b = 2, .a = 1};`
+3. `Agg h{1, 2.5, {3, 4, 5}};`
+4. `int w(); int z = w + 1;`
+--- answer
+А: v1 — 3 елементи 1 1 1; v2 — 2 елементи 3 1; v3 — 3 елементи 0 0 0; v4 — 1 елемент 3. Якщо клас має конструктор з std::initializer_list, ініціалізація {} спершу пробує саме його. Б: s1 = "aaa"; s2 — два символи: '\3' (код 3) і 'a', бо {3, 'a'} іде в конструктор з initializer_list<char>. В: 0 і 0: елементи без ініціалізатора ініціалізуються значенням (нулем). Г: x1 — int (з C++17), x2 — std::initializer_list<int>. Д: 1 — так; 2 — ні: позначені ініціалізатори мають іти в порядку оголошення полів; 3 — ні: забагато ініціалізаторів для int[2]; 4 — ні: int w(); — оголошення функції (most vexing parse), а не змінної, і до функції не можна додати 1.
+--- explain
+**Чому.** Ініціалізація фігурними дужками для класу з конструктором `initializer_list` віддає йому перевагу, якщо елементи перетворюються без звуження. `3` і `'a'` обидва перетворюються на `char`, тож `s2` — `{'\3', 'a'}`.
+
+В агрегаті поля без ініціалізатора отримують значення за замовчуванням (для `int`, `double` — нуль). `auto x{5}` з C++17 дає `int`; `auto x = {5}` — `initializer_list`. Порожні круглі дужки в оголошенні змінної перетворюють його на оголошення функції.
+
+**Перевірено:** вивід `3231 30 aaa 23 00`; рядки 2–4 — помилки в GCC і Clang.
+
+**Типова помилка:** `v2` — три одиниці, `s2` = `"aaa"`.
+--- sources
+[Лекція 28, «Види ініціалізації – шпаргалка»], [Лекція 28, «Узагальнюючи — 1»], https://en.cppreference.com/w/cpp/language/list_initialization, https://en.cppreference.com/w/cpp/language/aggregate_initialization
+
+=== q95
+topic: Ініціалізація: агрегати, звуження
+lecture: 28
+level: 4
+kind: Понад мідтерм · агрегат чи ні, ініціалізація значенням, звуження констант
+root: 14
+weight: 2.0
+--- show
+struct A { int x; A() = default; };
+struct B { int x; B(); };
+B::B() = default;
+struct Base { int k; };
+struct D : Base { int y; };
+struct E { int x; explicit E() = default; };
+
+A a{};                         // (1)
+D d{{1}, 2};                   // (2)
+--- code
+#include <iostream>
+#include <type_traits>
+struct A { int x; A() = default; };
+struct B { int x; B(); };
+B::B() = default;
+struct Base { int k; };
+struct D : Base { int y; };
+int main() {
+    static_assert(!std::is_aggregate_v<A>);
+    static_assert(!std::is_aggregate_v<B>);
+    static_assert(std::is_aggregate_v<D>);
+    A a{};
+    D d{{1}, 2};
+    D d2{};
+    std::cout << a.x << ' ' << d.k << d.y << ' ' << d2.k << d2.y << '\n';
+}
+--- expect
+0 12 00
+--- cases
+err|A a{5};
+ok|D d{1, 2};
+err|char c{300};
+ok|char c{65};
+err|int n = 3;\nchar c{n};
+ok|const int n = 3;\nchar c{n};
+err|unsigned u{-1};
+err|int n = 3;\ndouble d{n};
+ok|float f{0.1};
+err|int i{2.0};
+ok|int i(2.9);
+--- prompt
+Стандарт C++20, `char` — 8 бітів зі знаком.
+
+{{CODE}}
+
+**А.** Які з типів `A`, `B`, `D` — агрегати? Чи коректне `A a{5};`? Чому в C++17 воно компілювалося, а в C++20 — ні?
+**Б.** Чому дорівнює `a.x` після (1)? Чи можна те саме сказати про `B b{}; b.x`? Поясніть різницю між `= default` у класі й поза класом.
+**В.** Після (2): чому дорівнюють `d.k` і `d.y`? Чи коректне `D d{1, 2};`?
+**Г.** Позначте кожне оголошення «коректне» або «звуження — помилка».
+
+| Оголошення | Відповідь |
+|---|---|
+| `char c{300};` |  |
+| `char c{65};` |  |
+| `int n = 3; char c{n};` |  |
+| `const int n = 3; char c{n};` |  |
+| `unsigned u{-1};` |  |
+| `int n = 3; double d{n};` |  |
+| `float f{0.1};` |  |
+| `int i{2.0};` |  |
+| `int i(2.9);` |  |
+
+**Д.** Чому `float f{0.1}` дозволено, хоча 0.1 у `float` зображується неточно, а `int i{2.0}` — ні, хоча 2.0 зображується точно?
+--- answer
+А: агрегат лише D (C++17: допустимі відкриті бази без віртуальних функцій). У C++20 клас з будь-яким оголошеним користувачем конструктором, навіть = default, не агрегат, тому A a{5} — помилка (конструктора з int немає). Б: a.x = 0: A() = default у класі — не надано користувачем, тож A a{} ініціалізує значенням: спершу обнулення, потім тривіальний конструктор. B::B() = default поза класом — конструктор надано користувачем: B b{} просто викликає його, і x лишається невизначеним (читати не можна). В: 1 і 2 — {1} ініціалізує базу, 2 — поле y; D d{1, 2} теж коректне (дужки бази можна опустити). Г: помилка; коректне; помилка; коректне; помилка; помилка; коректне; помилка; коректне (круглі дужки не забороняють звуження, i = 2). Д: перетворення double → float — звуження, крім випадку, коли джерело — константний вираз і значення вміщується в діапазон (точність не вимагається). Дійсне → ціле — звуження завжди, незалежно від значення.
+--- explain
+**Чому.** Правило звуження в `{}`: забороняються перетворення, що можуть втратити значення. Для цілих і `double → float` є виняток для **константних** виразів, значення яких вміщується (`char c{65}`, `const int n = 3; char c{n}`, `float f{0.1}`). Дійсне → ціле і ціле → дійсне з неконстанти — завжди звуження; `-1` не вміщується в `unsigned`.
+
+Ініціалізація значенням (`T t{}`) обнуляє об'єкт, якщо конструктор за замовчуванням не надано користувачем. `= default` у першому оголошенні не робить конструктор «наданим користувачем», а `= default` поза класом — робить.
+
+**Перевірено:** вивід `0 12 00`; `static_assert` на `is_aggregate_v` проходять; таблицю звуження перевірено GCC і Clang з `-pedantic-errors`.
+
+**Типова помилка:** `float f{0.1}` — «помилка, бо втрачається точність»; `const int n = 3; char c{n}` — «помилка, бо int → char».
+--- sources
+[Лекція 28, «Узагальнюючи — 1»], [Лекція 28, «Узагальнюючи — 2»], [Лекція 13, «=default — C++11»], https://en.cppreference.com/w/cpp/language/list_initialization#Narrowing_conversions, https://en.cppreference.com/w/cpp/language/value_initialization
+
+=== q96
+topic: Перевантаження та constexpr
+lecture: 07, 27
+level: 3
+kind: Таблиця «перевантаження або причина некоректності»
+root: 7
+weight: 2.0
+--- show
+const char* g(int)    { return "int"; }
+const char* g(long)   { return "long"; }
+const char* g(double) { return "double"; }
+const char* g(void*)  { return "void*"; }
+
+constexpr int sq(int x) { return x * x; }
+consteval int cube(int x) { return x * x * x; }
+--- code
+#include <iostream>
+const char* g(int) { return "int"; }
+const char* g(long) { return "long"; }
+const char* g(double) { return "double"; }
+const char* g(void*) { return "void*"; }
+constexpr int sq(int x) { return x * x; }
+consteval int cube(int x) { return x * x * x; }
+int main() {
+    short s = 1;
+    std::cout << g('a') << ' ' << g(2.5f) << ' ' << g(3L) << ' ' << g(nullptr) << ' ' << g(0) << ' ' << g(s) << ' ' << g(true) << ' ';
+    constexpr int a = sq(3);
+    int n = 4;
+    int c = sq(n);
+    std::cout << a << ' ' << c << ' ' << cube(2) << '\n';
+}
+--- expect
+int double long void* int int int 9 16 8
+--- cases
+err|const char* r = g(1u);
+err|int n = 4;\nconstexpr int b = sq(n);
+ok|const int n = 4;\nconstexpr int b = sq(n);
+err|int n = 2;\nint r = cube(n);
+ok|int r = cube(sq(2));
+--- prompt
+{{CODE}}
+
+**А.** Яку функцію `g` буде обрано? Якщо виклик некоректний — причина.
+
+| Виклик | Обрано / причина |
+|---|---|
+| `g('a')` |  |
+| `g(2.5f)` |  |
+| `g(3L)` |  |
+| `g(nullptr)` |  |
+| `g(0)` |  |
+| `g(short(1))` |  |
+| `g(true)` |  |
+| `g(1u)` |  |
+
+**Б.** Чому `g(2.5f)` обирає `double`, а не «найближчий» `long` чи `int`?
+**В.** Дано `int n = 4;`. Які оголошення коректні: `constexpr int a = sq(3);`, `constexpr int b = sq(n);`, `int c = sq(n);`, `const int m = 4; constexpr int e = sq(m);`?
+**Г.** Чим `consteval` відрізняється від `constexpr`? Чи коректні `cube(n)` і `cube(sq(2))`?
+--- answer
+А: int (просування char); double (просування float → double); long (точна відповідність); void* (nullptr → вказівник); int (0 — точно int; перетворення на void* теж можливе, але це конверсія); int (просування short); int (просування bool); помилка — неоднозначність: unsigned → int, long, double — усі рівноцінні перетворення. Б: float → double — просування (вищий ранг), float → int чи long — лише перетворення. В: так; ні — n не константний вираз, а constexpr-змінна вимагає обчислення під час компіляції; так — звичайний виклик під час виконання; так — const int з константним ініціалізатором придатний у константних виразах. Г: consteval-функцію обов'язково обчислюють під час компіляції; constexpr — може й під час виконання. cube(n) — помилка; cube(sq(2)) — коректно, sq(2) — константний вираз.
+--- explain
+**Чому.** Ранги: точна відповідність > просування > перетворення > перетворення користувача. Просування — лише фіксований список: малі цілі й `bool` → `int`, `float` → `double`. Якщо найкращий ранг мають кілька кандидатів — неоднозначність.
+
+`constexpr`-функція — «може бути обчислена під час компіляції», якщо аргументи константні й цього вимагає контекст. `consteval` — «мусить».
+
+**Перевірено:** вивід `int double long void* int int int 9 16 8`; `g(1u)`, `constexpr int b = sq(n)`, `cube(n)` — помилки в GCC і Clang.
+
+**Типова помилка:** `g(1u)` → `int` («найближчий»), `g(2.5f)` → неоднозначно.
+--- sources
+[Лекція 07, «Вибір перевантажених функцій»], [Лекція 07, «Неоднозначності»], [Лекція 27, «constexpr-функції»], https://en.cppreference.com/w/cpp/language/overload_resolution, https://en.cppreference.com/w/cpp/language/consteval
+
+=== q97
+topic: Перевантаження та constexpr
+lecture: 07
+level: 4
+kind: Понад мідтерм · перетворення користувача, шаблони, посилання, initializer_list
+root: 7
+weight: 2.0
+--- show
+struct Meter { Meter(double) {} };
+const char* h(Meter) { return "M"; }
+const char* h(bool)  { return "b"; }
+
+const char* p(std::string) { return "s"; }
+const char* p(bool)        { return "b"; }
+
+template <typename T> const char* t(T) { return "T"; }
+const char* t(int) { return "i"; }
+
+const char* q(int&) { return "r"; }
+const char* q(int)  { return "v"; }
+
+const char* il(std::initializer_list<int>) { return "L"; }
+const char* il(int, int) { return "P"; }
+--- code
+#include <initializer_list>
+#include <iostream>
+#include <string>
+struct Meter { Meter(double) {} };
+const char* h(Meter) { return "M"; }
+const char* h(bool) { return "b"; }
+const char* p(std::string) { return "s"; }
+const char* p(bool) { return "b"; }
+template <typename T> const char* t(T) { return "T"; }
+const char* t(int) { return "i"; }
+const char* q(int&) { return "r"; }
+const char* q(int) { return "v"; }
+const char* il(std::initializer_list<int>) { return "L"; }
+const char* il(int, int) { return "P"; }
+int main() {
+    using namespace std::string_literals;
+    std::cout << h(1.5) << h(Meter{1.5}) << ' ' << p("hi") << p("hi"s) << ' ' << t(1) << t(1L) << t('c') << t<>(1) << ' ' << q(1) << ' ' << il({1, 2}) << il(1, 2) << '\n';
+}
+--- expect
+bM bs iTTT v LP
+--- cases
+err|int x = 1;\nconst char* r = q(x);
+ok|int x = 1;\nconst char* r = q(+x);
+err|const char* r = il({1, 2.5});
+--- prompt
+{{CODE}}
+
+**А.** Що повернуть `h(1.5)` і `h(Meter{1.5})`? Чому `1.5` не потрапляє в `h(Meter)`, хоча `Meter` створюється з `double`?
+**Б.** Що повернуть `p("hi")` і `p("hi"s)`? Чому перший результат дивує і як його уникнути?
+**В.** Що повернуть `t(1)`, `t(1L)`, `t('c')` і `t<>(1)`? Чому `t('c')` не обирає `t(int)`?
+**Г.** Дано `int x = 1;`. Чи коректні `q(x)`, `q(1)` і `q(+x)`? Чому?
+**Д.** Що повернуть `il({1, 2})` та `il(1, 2)`? Чи коректне `il({1, 2.5})`?
+--- answer
+А: "b" і "M". double → bool — стандартне перетворення, а double → Meter — перетворення користувача (конструктор), воно гірше за будь-яке стандартне. Б: "b" і "s". "hi" — const char[3] → const char* → bool: стандартне перетворення вказівника на bool; до std::string — перетворення користувача. Уникнути: передавати std::string ("hi"s) або додати перевантаження p(const char*) / std::string_view. В: "i", "T", "T", "T". t('c'): шаблон дає точну відповідність T = char, а t(int) вимагає просування — точна відповідність краща; нешаблонна функція перемагає лише за рівної відповідності. t<>(1) явно вимагає шаблон. Г: q(x) — неоднозначно: прив'язка до int& і копіювання в int — обидва точна відповідність; q(1) — "v", до int& rvalue не прив'язується; q(+x) — "v", +x — prvalue. Д: "L" і "P"; il({1, 2.5}) — помилка: 2.5 → int — звуження в списку ініціалізації, а (int, int) з одним аргументом-списком не підходить.
+--- explain
+**Чому.** Послідовності перетворень порівнюються за рангом: точна відповідність (включно з array-to-pointer) > просування > стандартне перетворення > перетворення користувача. Тому `bool`, хоч і «дивний», перемагає `Meter` і `std::string`.
+
+Шаблон і нешаблон конкурують за тими самими правилами; нешаблон виграє лише при однаковій якості. Передача за значенням і за посиланням на lvalue — обидві «точна відповідність», тому `q(x)` неоднозначний.
+
+**Перевірено:** вивід `bM bs iTTT v LP`; `q(x)` і `il({1, 2.5})` — помилки в GCC і Clang.
+
+**Типова помилка:** `p("hi")` → `s`; `t('c')` → `i`.
+--- sources
+[Лекція 07, «Вибір перевантажених функцій»], [Лекція 07, «Неоднозначності»], https://en.cppreference.com/w/cpp/language/overload_resolution#Ranking_of_implicit_conversion_sequences, https://en.cppreference.com/w/cpp/language/function_template#Function_template_overloading
+
+=== q98
+topic: Виключення і RAII
+lecture: 18
+level: 3
+kind: Що виведе · відсікання виключень, throw; проти throw e;
+root: 0
+weight: 1.0
+--- show
+struct Base : std::exception {
+    const char* what() const noexcept override { return "base"; }
+};
+struct Derived : Base {
+    const char* what() const noexcept override { return "derived"; }
+};
+void f() { throw Derived{}; }
+
+try {                                       // (1)
+    try { f(); }
+    catch (Base b) { print(b.what()); throw; }
+} catch (Base& e) { print(e.what()); }
+
+try {                                       // (2)
+    try { f(); }
+    catch (Base& b) { throw b; }
+} catch (Derived&) { print("D"); }
+  catch (Base& e) { print("B:", e.what()); }
+
+try {                                       // (3)
+    std::vector<int> v(3);
+    v.at(10) = 1;
+} catch (const std::logic_error& e) { print("logic"); }
+  catch (const std::out_of_range&) { print("range"); }
+--- code
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+struct Base : std::exception {
+    const char* what() const noexcept override { return "base"; }
+};
+struct Derived : Base {
+    const char* what() const noexcept override { return "derived"; }
+};
+void f() { throw Derived{}; }
+int main() {
+    try {
+        try { f(); }
+        catch (Base b) { std::cout << b.what() << ' '; throw; }
+    } catch (Base& e) { std::cout << e.what() << ' '; }
+    std::cout << "| ";
+    try {
+        try { f(); }
+        catch (Base& b) { throw b; }
+    } catch (Derived&) { std::cout << "D "; }
+    catch (Base& e) { std::cout << "B:" << e.what() << ' '; }
+    std::cout << "| ";
+    try {
+        std::vector<int> v(3);
+        v.at(10) = 1;
+    } catch (const std::logic_error& e) { std::cout << "logic "; }
+    catch (const std::out_of_range&) { std::cout << "range "; }
+    std::cout << '\n';
+}
+--- expect
+base derived | B:base | logic 
+--- prompt
+Функція `print(...)` виводить аргументи й пробіл.
+
+{{CODE}}
+
+**А.** Що виведе блок (1)? Чому внутрішній `catch` друкує `base`, а зовнішній — `derived`?
+**Б.** Що виведе блок (2)? Чим `throw b;` відрізняється від `throw;`?
+**В.** Що виведе блок (3)? Чому другий `catch` ніколи не спрацює? Яке попередження дасть компілятор?
+**Г.** Запропонуйте правило: як ловити виключення і як перекидати їх далі.
+--- answer
+А: base derived. catch (Base b) ловить за значенням — копія відсікається до Base (його what() — "base"). throw; перекидає оригінальний об'єкт Derived, тому зовнішній catch (Base&) бачить "derived". Б: B:base. throw b; кидає нову копію статичного типу Base (відсікання), тому catch (Derived&) не підходить. throw; перекидає поточний об'єкт без копіювання й зі збереженням типу. В: logic: out_of_range — нащадок logic_error, а catch-блоки перевіряються по черзі, і перший придатний перемагає. GCC попереджає, що out_of_range буде спіймано раніше обробником для logic_error (-Wexceptions). Г: ловіть за посиланням на const (catch (const T&)), обробники — від вужчого до ширшого, перекидайте через throw; без імені.
+--- explain
+**Чому.** `catch (T x)` ініціалізує `x` копіюванням з об'єкта виключення — для похідного типу відбувається відсікання. `throw e;` створює **новий** об'єкт виключення зі статичним типом виразу `e`. `throw;` повторно кидає той самий об'єкт.
+
+Обробники перевіряються зверху вниз, а не «найкращий збіг» як у перевантаженні.
+
+**Перевірено:** вивід `base derived | B:base | logic` (GCC і Clang); GCC попереджає про обробник, що ніколи не спрацює.
+
+**Типова помилка:** у (1) двічі `derived`, у (2) `D`.
+--- sources
+[Лекція 18, «Ієрархії виключень»], [Лекція 18, «Стандартні виключення»], [Лекція 18, «Синтаксис — 1»], https://en.cppreference.com/w/cpp/language/throw, https://en.cppreference.com/w/cpp/language/catch
+
+=== q99
+topic: Виключення і RAII
+lecture: 18
+level: 4
+kind: Понад мідтерм · розкручування стеку в масиві, function-try-block, noexcept
+root: 2
+weight: 1.0
+--- show
+struct G {
+    char c;
+    explicit G(char x) : c(x) {
+        if (x == 'X') throw std::runtime_error("X");
+        print('+', c);
+    }
+    ~G() { print('-', c); }
+};
+void h() {
+    G a('a');
+    G arr[3]{G('1'), G('X'), G('3')};
+}
+struct H {
+    G g;
+    H() try : g('X') {
+    } catch (...) {
+        print('h');
+    }
+};
+void k() noexcept { throw 1; }
+int main() {
+    try { h(); } catch (const std::exception& e) { print(e.what()); }   // (1)
+    print('|');
+    try { H obj; } catch (const std::exception& e) { print(e.what()); } // (2)
+}
+--- code
+#include <iostream>
+#include <stdexcept>
+struct G {
+    char c;
+    explicit G(char x) : c(x) {
+        if (x == 'X') throw std::runtime_error("X");
+        std::cout << '+' << c;
+    }
+    ~G() { std::cout << '-' << c; }
+};
+void h() {
+    G a('a');
+    G arr[3]{G('1'), G('X'), G('3')};
+}
+struct H {
+    G g;
+    H() try : g('X') {
+    } catch (...) {
+        std::cout << 'h';
+    }
+};
+void k() noexcept;
+int main() {
+    try { h(); } catch (const std::exception& e) { std::cout << e.what(); }
+    std::cout << '|';
+    try { H obj; } catch (const std::exception& e) { std::cout << e.what(); }
+    static_assert(noexcept(k()));
+    std::cout << '\n';
+}
+--- expect
++a+1-1-aX|hX
+--- prompt
+Функція `print(...)` виводить аргументи підряд.
+
+{{CODE}}
+
+**А.** Що виведе (1)? Перелічіть, які об'єкти встигли створитися і в якому порядку їх знищено.
+**Б.** Що виведе (2)? Чому виключення потрапляє в `main`, хоча в конструкторі `H` є `catch (...)` без `throw`?
+**В.** Що станеться при виклику `k()`? Чи можна спіймати це виключення в `main`?
+**Г.** Деструктор `~G` кидає виключення, і це стається під час розкручування стеку через інше виключення. Що буде? Чому деструктори за замовчуванням `noexcept`?
+**Д.** Як переписати `h()`, щоб `arr` не залежав від порядку конструювання і ресурси звільнялися автоматично навіть при помилці на будь-якому кроці?
+--- answer
+А: +a+1-1-aX: створено a, потім arr[0] ('1'); на arr[1] конструктор кидає. Знищуються вже створені елементи масиву у зворотному порядку (arr[0]), потім a; arr[2] не створювався. Потім main друкує what() — X. Б: hX: catch у function-try-block конструктора не може «врятувати» об'єкт — поле не створено, тож об'єкт не існує; після завершення такого обробника виключення автоматично перекидається далі. В: виключення з noexcept-функції не виходить назовні: викликається std::terminate, програма аварійно завершується, catch у main не спрацює. Г: std::terminate — два активні виключення одночасно неможливі. Тому деструктори неявно noexcept: виключення з деструктора майже завжди означає аварійне завершення. Д: RAII: кожен ресурс — у власному об'єкті з деструктором (std::vector<G>, std::unique_ptr, std::array), тоді вже створені частини звільняються автоматично при будь-якому виключенні.
+--- explain
+**Чому.** Масив і клас створюють елементи по черзі; при виключенні знищуються лише **повністю створені** підоб'єкти, у зворотному порядку. Function-try-block конструктора існує для логування й перетворення виключення: повернути керування нормально він не може, тож наприкінці обробника діє неявний `throw;`.
+
+`noexcept` — обіцянка: порушення веде до `std::terminate`, без розкручування до `main`. Деструктори з C++11 неявно `noexcept(true)`.
+
+**Перевірено:** вивід `+a+1-1-aX|hX` (GCC і Clang, ASan без помилок); `static_assert(noexcept(k()))` проходить. Виклик `k()` у перевірену програму не входить: він завершує її через `std::terminate`.
+
+**Типова помилка:** у (1) додати `-3` або `-X`; у (2) вважати, що `catch (...)` «поглинає» виключення.
+--- sources
+[Лекція 18, «Використання виключень»], [Лекція 18, «Синтаксис — 1»], https://en.cppreference.com/w/cpp/language/function-try-block, https://en.cppreference.com/w/cpp/language/noexcept_spec, https://en.cppreference.com/w/cpp/language/throw#Stack_unwinding
+
+=== q100
+topic: Препроцесор
+lecture: 08
+level: 3
+kind: Розгортання макросів · #, ##, подвійне обчислення
+root: 26
+weight: 1.0
+--- show
+#define STR(x) #x
+#define XSTR(x) STR(x)
+#define VERSION 3
+#define CAT(a, b) a##b
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define DEBUG
+
+int var1 = 10;
+const char* s1 = STR(VERSION);     // (1)
+const char* s2 = XSTR(VERSION);    // (2)
+int v = CAT(var, 1);               // (3)
+int i = 5;
+int m = MAX(i++, 3);               // (4)
+#if VERSION > 2                    // (5)
+int level = 2;
+#endif
+--- code
+#include <iostream>
+#define STR(x) #x
+#define XSTR(x) STR(x)
+#define VERSION 3
+#define CAT(a, b) a##b
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define DEBUG
+int var1 = 10;
+int main() {
+    const char* s1 = STR(VERSION);
+    const char* s2 = XSTR(VERSION);
+    int v = CAT(var, 1);
+    int i = 5;
+    int m = MAX(i++, 3);
+    int level = 0;
+#if VERSION > 2
+    level = 2;
+#endif
+#ifdef DEBUG
+    level += 10;
+#endif
+    std::cout << s1 << ' ' << s2 << ' ' << v << ' ' << m << i << ' ' << level << ' ' << STR(a  +   b) << '\n';
+}
+--- cases
+err|#if DEBUG\nint z = 1;\n#endif
+ok|#ifdef DEBUG\nint z = 1;\n#endif
+ok|#if defined(DEBUG) && VERSION >= 3\nint z = 1;\n#endif
+--- expect
+VERSION 3 10 67 12 a + b
+--- prompt
+{{CODE}}
+
+**А.** У що розгорнуться (1), (2) і (3)? Чому (1) і (2) дають різні рядки?
+**Б.** Після (4): чому дорівнюють `m` та `i`? Запишіть розгортання.
+**В.** Чи коректні `#if DEBUG` і `#ifdef DEBUG` при `#define DEBUG` (без значення)? Чим вони відрізняються?
+**Г.** У що розгорнеться `STR(a  +   b)` (з кількома пробілами)?
+**Д.** Запропонуйте заміну для `MAX` без макроса, що обчислює аргументи рівно один раз.
+--- answer
+А: (1) "VERSION"; (2) "3"; (3) var1, тобто 10. Аргумент, що стоїть біля # чи ##, не розгортається заздалегідь; у XSTR аргумент спершу розгортається до 3 (бо в тілі XSTR він стоїть без #), а потім STR перетворює 3 на "3". Б: m = 6, i = 7: ((i++) > (3) ? (i++) : (3)) — перше i++ дає 5 (> 3), i = 6; друге i++ повертає 6, i = 7. В: #if DEBUG — помилка: DEBUG розгортається в порожнечу, і #if лишається без виразу; #ifdef DEBUG — коректно, перевіряє лише, чи визначено ім'я. Г: "a + b": послідовність пробілів між лексемами стає одним пробілом. Д: constexpr-функція або шаблон: template <typename T> constexpr const T& max_of(const T& a, const T& b) { return a > b ? a : b; } або std::max.
+--- explain
+**Чому.** Препроцесор спершу розгортає аргументи макроса, **крім** тих, що стоять біля `#` або `##`. Тому для «стрингізації значення» потрібен двоступеневий макрос `XSTR → STR`.
+
+Макрос підставляє текст: аргумент `i++` з'являється в тілі двічі й обчислюється двічі, якщо обрано другу гілку.
+
+`#if` вимагає константного виразу; порожній макрос дає порожній вираз. `#ifdef` і `defined(...)` перевіряють лише наявність визначення.
+
+**Перевірено:** вивід `VERSION 3 10 67 12 a + b`; `#if DEBUG` — помилка в GCC і Clang.
+
+**Типова помилка:** (1) → `"3"`, (4) → `m = 5, i = 6`.
+--- sources
+[Лекція 08, «Макроси з аргументами»], https://en.cppreference.com/w/cpp/preprocessor/replace#.23_and_.23.23_operators, https://en.cppreference.com/w/cpp/preprocessor/conditional
+
+=== q101
+topic: Препроцесор
+lecture: 08
+level: 4
+kind: Понад мідтерм · do-while(0), коми в аргументах, нерекурсивність
+root: 15
+weight: 1.0
+--- show
+int N = 2;
+#define N N + 1
+#define SQR(x) x * x
+#define FIRST(a, b) a
+#define INC_BOTH(a, b) ++a; ++b
+#define INC_SAFE(a, b) do { ++a; ++b; } while (0)
+
+int r1 = SQR(1 + 2);                           // (1)
+int r2 = N * 2;                                // (2)
+int x = 0, y = 0;
+if (false) INC_BOTH(x, y);                     // (3)
+if (false) INC_SAFE(x, y); else x = 100;       // (4)
+auto p = FIRST(std::pair<int, int>(1, 2), 0);  // (5)
+--- code
+#include <iostream>
+#include <utility>
+int N = 2;
+#define N N + 1
+#define SQR(x) x * x
+#define FIRST(a, b) a
+#define INC_BOTH(a, b) ++a; ++b
+#define INC_SAFE(a, b) do { ++a; ++b; } while (0)
+int main() {
+    int r1 = SQR(1 + 2);
+    int r2 = N * 2;
+    int x = 0, y = 0;
+    if (false) INC_BOTH(x, y);
+    std::cout << r1 << ' ' << r2 << ' ' << x << y << ' ';
+    if (false) INC_SAFE(x, y); else x = 100;
+    auto p = FIRST((std::pair<int, int>(1, 2)), 0);
+    std::cout << x << ' ' << p.second << '\n';
+}
+--- expect
+5 4 01 100 2
+--- cases
+err|auto p = FIRST(std::pair<int, int>(1, 2), 0);
+err|int x = 0, y = 0;\nif (true) INC_BOTH(x, y); else x = 5;
+ok|int x = 0, y = 0;\nif (true) INC_SAFE(x, y); else x = 5;
+err|int x = 0, y = 0;\nif (true) { ++x; ++y; }; else x = 5;
+--- prompt
+Змінна `int N = 2;` оголошена **до** `#define N`.
+
+{{CODE}}
+
+**А.** Чому дорівнює `r1` у (1)? Запишіть розгортання.
+**Б.** У що розгортається `N * 2` у (2) і чому дорівнює `r2`? Чому препроцесор не зациклюється на `#define N N + 1`?
+**В.** Після (3): чому дорівнюють `x` і `y`? Чому?
+**Г.** Чому в (4) потрібен саме `do { … } while (0)`, а не просто `{ ++a; ++b; }`? Що сталося б з `INC_BOTH` на місці `INC_SAFE` у (4)?
+**Д.** Чому (5) у такому вигляді не компілюється? Як виправити?
+--- answer
+А: 5: 1 + 2 * 1 + 2 = 1 + 2 + 2. Б: N + 1 * 2 = 2 + 2 = 4. Макрос не розгортається повторно всередині власного розгортання: N у тілі лишається ім'ям змінної. В: x = 0, y = 1: if охоплює лише ++x; друга інструкція ++y виконується завжди. Г: { ++a; ++b; }; — після блоку крапка з комою стає порожньою інструкцією, і else опиняється без if — помилка; do { } while (0) — одна інструкція, що вимагає ; після себе, тож else коректно належить до if. З INC_BOTH також помилка: if (false) ++x; ++y; else … — else без if. Д: препроцесор не знає про шаблони й ділить аргументи за комами поза круглими дужками: std::pair<int — перший аргумент, int>(1 — другий, 2) — третій; макрос приймає два — помилка. Виправлення: взяти аргумент у дужки FIRST((std::pair<int, int>(1, 2)), 0) або використати функцію.
+--- explain
+**Чому.** Макрос — підстановка лексем без урахування пріоритетів і синтаксису C++. Тому `x * x` з `1 + 2` дає `1 + 2 * 1 + 2`, а `N * 2` — `N + 1 * 2`.
+
+Ім'я макроса, що трапляється в його власному розгортанні, позначається як «не розгортати» — так препроцесор захищається від нескінченної рекурсії.
+
+Кома всередині `<>` для препроцесора — роздільник аргументів, бо кутові дужки для нього не дужки. Багатоінструкційні макроси загортають у `do { … } while (0)`, щоб вони поводилися як одна інструкція.
+
+**Перевірено:** вивід `5 4 01 100 2`; `FIRST(std::pair<int, int>(1, 2), 0)` і `if … INC_BOTH … else` — помилки в GCC і Clang.
+
+**Типова помилка:** `r1 = 9`, `r2 = 6`, `y = 0`.
+--- sources
+[Лекція 08, «Макроси з аргументами»], https://en.cppreference.com/w/cpp/preprocessor/replace, https://gcc.gnu.org/onlinedocs/cpp/Swallowing-the-Semicolon.html
+
+=== q102
+topic: Карта пам'яті
+lecture: 04–05
+level: 3
+kind: Карта пам'яті · const, static, літерали, масиви
+root: 20
+weight: 2.0
+mm: 1
+--- show
+const int limit = 10;
+constexpr double table[3]{1.5, 2.5, 3.5};
+static int counter;
+char greeting[] = "hello";
+const char* msg = "world";
+int* gp = nullptr;
+int next_id() {
+    static int calls = 0;
+    static int base = 7;
+    return base + ++calls;
+}
+int main() {
+    char local[] = "abc";
+    const char* lit = "abc";
+    int* arr = new int[4]{};
+    auto up = std::make_unique<int>(5);
+    next_id();
+    // ...
+}
+--- code
+#include "where.h"
+#include <iostream>
+#include <memory>
+const int limit = 10;
+constexpr double table[3]{1.5, 2.5, 3.5};
+static int counter;
+char greeting[] = "hello";
+const char* msg = "world";
+int* gp = nullptr;
+int* p_calls = nullptr;
+int* p_base = nullptr;
+int next_id() {
+    static int calls = 0;
+    static int base = 7;
+    p_calls = &calls;
+    p_base = &base;
+    return base + ++calls;
+}
+int main() {
+    int anchor = 0;
+    where_stack_ref = &anchor;
+    char local[] = "abc";
+    const char* lit = "abc";
+    int* arr = new int[4]{};
+    auto up = std::make_unique<int>(5);
+    next_id();
+    std::cout << where(&limit) << ';' << where(&table) << ';' << where(&counter) << ';' << where(&greeting) << ';' << where(&msg) << ';' << where(msg) << ';' << where(&gp) << ';';
+    std::cout << where(p_calls) << ';' << where(p_base) << ';' << where(&local) << ';' << where(lit) << ';' << where(&arr) << ';' << where(arr) << ';' << where(&up) << ';' << where(up.get()) << ';' << where(reinterpret_cast<const void*>(&next_id)) << ';';
+    delete[] arr;
+}
+--- expect
+ReadOnly Data;ReadOnly Data;BSS;Data;Data;ReadOnly Data;BSS;BSS;Data;Stack;ReadOnly Data;Stack;Heap;Stack;Heap;Text;
+--- dnd
+`limit`|ReadOnly Data
+масив `table`|ReadOnly Data
+`counter`|BSS
+масив `greeting` (символи "hello")|Data
+`msg` (сам вказівник)|Data
+символи `"world"`|ReadOnly Data
+`gp`|BSS
+`calls` (статична в `next_id`)|BSS
+`base` (статична в `next_id`)|Data
+масив `local` (символи "abc")|Stack
+символи літерала `"abc"`, на які вказує `lit`|ReadOnly Data
+`arr` (сам вказівник)|Stack
+чотири `int` з `new int[4]{}`|Heap
+об'єкт `up` (`std::unique_ptr`)|Stack
+`int` зі значенням 5, яким володіє `up`|Heap
+машинний код `next_id`|Text
+--- prompt
+Платформа: x86-64, Linux/ELF. Оптимізатор нічого не прибрав. Сегменти: **Stack, Heap, BSS, Data, ReadOnly Data, Text**. Стан — після виклику `next_id()` у `main()`.
+
+{{CODE}}
+
+**А.** Розкладіть картки за сегментами.
+**Б.** Чому `limit` і `table` потрапляють у ReadOnly Data, а `greeting` — у Data, хоча всі три ініціалізовано константами?
+**В.** Чому статичні змінні функції `calls` і `base` лежать не в Stack, а в різних статичних сегментах?
+**Г.** `local` і `lit` обидва «містять» `"abc"`. Скільки копій символів `abc` існує під час роботи `main` і де вони?
+--- answer
+А: limit, table — ReadOnly Data; counter — BSS; greeting — Data; msg — Data, символи "world" — ReadOnly Data; gp — BSS; calls — BSS; base — Data; local — Stack; літерал "abc" — ReadOnly Data; arr — Stack, його блок — Heap; up — Stack, int 5 — Heap; next_id — Text. Б: limit і table — const (constexpr) зі сталим ініціалізатором, змінювати їх не можна — компілятор кладе їх у сегмент лише для читання. greeting — звичайний (неконстантний) масив з ненульовими значеннями — Data. В: статична локальна живе весь час роботи програми, як глобальна; ініціалізована нулем (calls) — у BSS, ненульовою константою (base) — у Data. Стек лише для автоматичних змінних. Г: дві: літерал "abc" у ReadOnly Data (на нього вказує lit, з нього ж копіюється local) і масив local — його власна копія на стеку.
+--- explain
+**Чому.** Сегмент визначає **тривалість зберігання** і можливість змінювати: автоматичні змінні — Stack; статичні (глобальні, `static`, статичні локальні) — BSS, якщо ініціалізовані нулем або нічим, Data — якщо ненульовою константою, ReadOnly Data — якщо `const`/`constexpr` зі сталим значенням; рядкові літерали — ReadOnly Data; динамічні об'єкти — Heap; код — Text.
+
+`char local[] = "abc";` — масив, який **копіює** символи літерала; `const char* lit = "abc";` — лише вказівник на літерал.
+
+**Перевірено:** вивід програми, що друкує сегмент кожної адреси (GCC і Clang, x86-64 Linux, `/proc/self/maps` і символи компонувальника `__data_start`, `edata`, `__bss_start`, `end`).
+
+**Типова помилка:** статичні локальні — у Stack; `limit` — у Data; `msg` — у ReadOnly Data (константні символи, але сам вказівник змінний).
+--- sources
+[Лекція 04, «Вказівник — змінна, що містить адресу іншої змінної»], [Лекція 05, «Керування динамічною памяттю»], https://en.cppreference.com/w/cpp/language/storage_duration, https://en.cppreference.com/w/cpp/language/string_literal
+
+=== q107
+topic: Карта пам'яті
+lecture: 04–05, 15
+level: 4
+kind: Понад мідтерм · vtable, placement new, статичні об'єкти класів
+root: 20
+weight: 2.0
+mm: 1
+--- show
+struct Shape {
+    virtual ~Shape() = default;
+    virtual int area() const { return 0; }
+};
+struct Sq : Shape {
+    int side = 3;
+    int area() const override { return side * side; }
+};
+std::vector<int> nums{1, 2, 3};
+alignas(int) unsigned char buf[16];
+int (*fp)(int) = nullptr;
+int twice(int x) { return 2 * x; }
+const int zero_c = 0;
+int zero_v = 0;
+std::vector<int>& registry() {
+    static std::vector<int> r{4, 5};
+    return r;
+}
+int main() {
+    Shape* s = new Sq;
+    int* q = new (buf) int(42);
+    fp = &twice;
+    auto lam = [k = 5](int x) { return x + k; };
+    registry();
+    // ...
+}
+--- code
+#include "where.h"
+#include <iostream>
+#include <new>
+#include <vector>
+struct Shape {
+    virtual ~Shape() = default;
+    virtual int area() const { return 0; }
+};
+struct Sq : Shape {
+    int side = 3;
+    int area() const override { return side * side; }
+};
+std::vector<int> nums{1, 2, 3};
+alignas(int) unsigned char buf[16];
+int (*fp)(int) = nullptr;
+int twice(int x) { return 2 * x; }
+const int zero_c = 0;
+int zero_v = 0;
+std::vector<int>& registry() {
+    static std::vector<int> r{4, 5};
+    return r;
+}
+int main() {
+    int anchor = 0;
+    where_stack_ref = &anchor;
+    Shape* s = new Sq;
+    int* q = new (buf) int(42);
+    fp = &twice;
+    auto lam = [k = 5](int x) { return x + k; };
+    std::vector<int>& r = registry();
+    const void* vptr = *reinterpret_cast<void* const*>(s);
+    std::cout << where(s) << ';' << where(vptr) << ';' << where(&nums) << ';' << where(nums.data()) << ';' << where(q) << ';' << where(&fp) << ';' << where(reinterpret_cast<const void*>(fp)) << ';';
+    std::cout << where(&zero_c) << ';' << where(&zero_v) << ';' << where(&r) << ';' << where(r.data()) << ';' << where(&lam) << ';';
+    delete s;
+    return lam(1) == 6 ? 0 : 1;
+}
+--- expect
+Heap;ReadOnly Data;BSS;Heap;BSS;BSS;Text;ReadOnly Data;BSS;BSS;Heap;Stack;
+--- dnd
+об'єкт `Sq`, на який вказує `s` (разом із його vptr)|Heap
+таблиця віртуальних функцій `Sq`, на яку вказує vptr|ReadOnly Data
+об'єкт `nums`|BSS
+елементи 1, 2, 3 з `nums`|Heap
+`int` 42, створений `new (buf) int(42)`|BSS
+`fp` (сам вказівник на функцію)|BSS
+машинний код `twice`, на який вказує `fp`|Text
+`zero_c`|ReadOnly Data
+`zero_v`|BSS
+об'єкт `r` (статичний у `registry`)|BSS
+елементи 4, 5 з `r`|Heap
+замикання `lam` (із захопленим `k`)|Stack
+--- prompt
+Платформа: x86-64, Linux/ELF (програма зібрана як PIE). Оптимізатор нічого не прибрав. Стан — після виклику `registry()` у `main()`.
+
+{{CODE}}
+
+**А.** Розкладіть картки за сегментами.
+**Б.** Чому об'єкт `nums` лежить у BSS, хоча його ініціалізовано `{1, 2, 3}`? А чому `r` теж у BSS, хоча оголошений усередині функції?
+**В.** Де лежить `int`, створений `new (buf) int(42)`? Чи треба для нього викликати `delete q`? Чому?
+**Г.** Об'єкт `Sq` у купі. Де його vptr і де vtable? Скільки vtable існує, якщо створити тисячу об'єктів `Sq`?
+**Д.** Чому `zero_c` і `zero_v` (обидва дорівнюють 0) — у різних сегментах? Чому `fp` у BSS, хоча після `fp = &twice` він ненульовий?
+--- answer
+А: об'єкт Sq — Heap; vtable — ReadOnly Data; nums — BSS; 1, 2, 3 — Heap; int 42 — BSS (усередині buf); fp — BSS; код twice — Text; zero_c — ReadOnly Data; zero_v — BSS; r — BSS; 4, 5 — Heap; lam — Stack. Б: std::vector має неconstexpr-конструктор, що виділяє пам'ять, тож статичний об'єкт на старті лише обнулюється (BSS), а конструктор запускається під час динамічної ініціалізації; елементи — у купі. Статична локальна r — той самий випадок: статична тривалість, конструктор викликається при першому виклику registry(). В: у buf, тобто в BSS: placement new не виділяє пам'ять, лише створює об'єкт у вже наявній. delete q — помилка (невизначена поведінка): пам'ять не з new; для нетривіального типу викликають лише деструктор (q->~T() або std::destroy_at). Г: vptr — у самому об'єкті (Heap), на початку; vtable одна на клас і лежить у ReadOnly Data. Одна — спільна для всіх об'єктів Sq. Д: сегмент визначається на етапі компіляції за ініціалізатором і const: zero_c — константа, тільки для читання; zero_v — змінна, ініціалізована нулем, — BSS. fp ініціалізовано nullptr (нулем) — BSS; присвоєння під час виконання не переносить змінну в інший сегмент.
+--- explain
+**Чому.** Сегмент статичного об'єкта — властивість його **початкового** образу у файлі програми: нулі не зберігаються у файлі (BSS), ненульові сталі байти — Data, незмінні — ReadOnly Data. Якщо ініціалізація потребує виконання коду (виклик неconstexpr-конструктора `vector`), у файлі лежать нулі, а конструктор працює на старті програми чи при першому проході через оголошення.
+
+vtable — статична таблиця адрес функцій класу, одна на клас. У PIE вона потребує переміщень при завантаженні, тому лежить у `.data.rel.ro`, що після завантаження стає доступною лише для читання.
+
+**Перевірено:** вивід програми, що друкує сегмент кожної адреси, зокрема прочитаного з об'єкта vptr (GCC і Clang, x86-64 Linux, PIE).
+
+**Типова помилка:** `nums` — Data («бо ініціалізовано числами»); `int` 42 — Heap («бо `new`»); vtable — у кожному об'єкті.
+--- sources
+[Лекція 05, «Вираз new та оператор new»], [Лекція 15, «Як працюють віртуальні функції»], https://en.cppreference.com/w/cpp/language/initialization#Non-local_variables, https://en.cppreference.com/w/cpp/language/new#Placement_new
+
+=== q103
+topic: my_optional (лаби 3–4)
+lecture: лаба 3
+level: 3
+kind: Стан після операції · placement new, destroy_at, присвоєння
+root: 28
+weight: 1.0
+--- show
+template <typename T>
+class my_optional {
+    alignas(T) unsigned char buf_[sizeof(T)];
+    bool has_ = false;
+    T* ptr() { return std::launder(reinterpret_cast<T*>(buf_)); }
+    const T* ptr() const { return std::launder(reinterpret_cast<const T*>(buf_)); }
+public:
+    my_optional() = default;
+    my_optional(const T& v) { new (buf_) T(v); has_ = true; }
+    my_optional& operator=(const my_optional& o) {
+        if (has_ && o.has_) *ptr() = *o.ptr();
+        else if (o.has_) { new (buf_) T(*o.ptr()); has_ = true; }
+        else if (has_) { std::destroy_at(ptr()); has_ = false; }
+        return *this;
+    }
+    ~my_optional() { if (has_) std::destroy_at(ptr()); }
+    template <typename... A>
+    T& emplace(A&&... a) {
+        if (has_) { std::destroy_at(ptr()); has_ = false; }
+        new (buf_) T(std::forward<A>(a)...);
+        has_ = true;
+        return *ptr();
+    }
+    T value_or(const T& d) const { return has_ ? *ptr() : d; }
+};
+struct W {   // друкує: +c — конструктор, cc — копіювання, =c — присвоєння, -c — деструктор
+    char c;
+    W(char x) : c(x) { print('+', c); }
+    W(const W& o) : c(o.c) { print('c', c); }
+    W& operator=(const W& o) { c = o.c; print('=', c); return *this; }
+    ~W() { print('-', c); }
+};
+int main() {
+    my_optional<W> a;
+    my_optional<W> b(W('x'));   // (1)
+    a = b;                      // (2)
+    a = b;                      // (3)
+    my_optional<W> e;
+    a = e;                      // (4)
+    b.emplace('y');             // (5)
+}                               // (6)
+--- code
+#include <cstddef>
+#include <iostream>
+#include <memory>
+#include <new>
+#include <utility>
+template <typename T>
+class my_optional {
+    alignas(T) unsigned char buf_[sizeof(T)];
+    bool has_ = false;
+    T* ptr() { return std::launder(reinterpret_cast<T*>(buf_)); }
+    const T* ptr() const { return std::launder(reinterpret_cast<const T*>(buf_)); }
+public:
+    my_optional() = default;
+    my_optional(const T& v) { new (buf_) T(v); has_ = true; }
+    my_optional& operator=(const my_optional& o) {
+        if (has_ && o.has_) *ptr() = *o.ptr();
+        else if (o.has_) { new (buf_) T(*o.ptr()); has_ = true; }
+        else if (has_) { std::destroy_at(ptr()); has_ = false; }
+        return *this;
+    }
+    ~my_optional() { if (has_) std::destroy_at(ptr()); }
+    template <typename... A>
+    T& emplace(A&&... a) {
+        if (has_) { std::destroy_at(ptr()); has_ = false; }
+        new (buf_) T(std::forward<A>(a)...);
+        has_ = true;
+        return *ptr();
+    }
+    T value_or(const T& d) const { return has_ ? *ptr() : d; }
+};
+struct W {
+    char c;
+    W(char x) : c(x) { std::cout << '+' << c; }
+    W(const W& o) : c(o.c) { std::cout << 'c' << c; }
+    W& operator=(const W& o) { c = o.c; std::cout << '=' << c; return *this; }
+    ~W() { std::cout << '-' << c; }
+};
+int main() {
+    {
+        my_optional<W> a;
+        my_optional<W> b(W('x'));
+        std::cout << '|';
+        a = b;
+        std::cout << '|';
+        a = b;
+        std::cout << '|';
+        my_optional<W> e;
+        a = e;
+        std::cout << '|';
+        b.emplace('y');
+        std::cout << '|';
+    }
+    int calls = 0;
+    auto mk = [&calls] { ++calls; return 0; };
+    my_optional<int> oi(5);
+    int got = oi.value_or(mk());
+    std::cout << ' ' << got << calls << ' ' << sizeof(my_optional<int>) << sizeof(my_optional<char>) << '\n';
+}
+--- expect
++xcx-x|cx|=x|-x|-x+y|-y 51 82
+--- prompt
+Платформа: x86-64 Linux, `sizeof(int) == 4`, `alignof(int) == 4`. Між кроками у перевіреній версії друкується `|`.
+
+{{CODE}}
+
+**А.** Що виведе кожен із кроків (1)–(6)? Для (2) і (3) поясніть, чому один і той самий рядок `a = b;` викликає різні методи `W`.
+**Б.** Чому в (4) викликається деструктор `W`, хоча об'єкт `e` порожній? Чи звільняє `std::destroy_at` пам'ять буфера?
+**В.** Дано `my_optional<int> oi(5);` і функцію `mk()`, що рахує свої виклики. Чому дорівнюють `oi.value_or(mk())` і кількість викликів `mk`? Чому?
+**Г.** Чи `sizeof(my_optional<int>) == sizeof(int) + 1`? Чому дорівнюють `sizeof(my_optional<int>)` і `sizeof(my_optional<char>)`?
+**Д.** Навіщо `alignas(T)` у буфера? Що могло б статися без нього?
+--- answer
+А: (1) +xcx-x — тимчасовий W('x'), копія в буфер, знищення тимчасового; (2) cx — a порожній: об'єкта ще немає, тому копіювальний конструктор через placement new; (3) =x — a уже містить об'єкт, тому присвоєння; (4) -x — a мав значення, e порожній: об'єкт у a знищено; (5) -x+y — emplace спершу знищує старе значення, потім будує нове на місці; (6) -y — деструктор b; a і e порожні — нічого. Б: a стає порожнім, тож його об'єкт треба знищити; destroy_at лише викликає деструктор, пам'ять буфера — частина самого my_optional і нікуди не дівається. В: 5, 1 — аргумент функції обчислюється до виклику завжди, навіть якщо значення є. Г: ні: 8 і 2 — до sizeof(T) + 1 додається вирівнювання до alignof(T) (для int — 4 байти). Д: буфер unsigned char має вирівнювання 1; розміщувати в ньому T з більшим вирівнюванням — невизначена поведінка (на деяких архітектурах — аварія, на x86 — повільніший доступ).
+--- explain
+**Чому.** У `my_optional` об'єкт або існує в буфері, або ні — прапорець `has_`. Присвоєння має чотири випадки: обидва з значенням — присвоєння `T`; лише праворуч — конструювання; лише ліворуч — знищення; обидва порожні — нічого.
+
+`placement new` створює об'єкт у наявній пам'яті, `std::destroy_at` — лише викликає деструктор. Розмір класу — сума полів з урахуванням вирівнювання: `4 + 1` округлюється до 8.
+
+**Перевірено:** вивід `+xcx-x|cx|=x|-x|-x+y|-y 51 82` (GCC і Clang, ASan/UBSan без помилок).
+
+**Типова помилка:** у (2) писати `=x` («це ж присвоєння»), у (5) пропустити `-x`; вважати, що `value_or` обчислює аргумент лише за потреби.
+--- sources
+[Лекція 05, «Вираз new та оператор new»], [Лекція 31, «Доступ до збереженого значення – 2»], https://en.cppreference.com/w/cpp/memory/destroy_at, https://en.cppreference.com/w/cpp/language/new#Placement_new, https://en.cppreference.com/w/cpp/utility/optional/value_or
+
+=== q104
+topic: my_optional (лаби 3–4)
+lecture: лаба 3
+level: 4
+kind: Понад рівень лаби · стан після move, порівняння з nullopt, вкладені optional, винятки в emplace
+root: 10
+weight: 2.0
+std: c++23
+--- show
+std::optional<std::string> a = std::string(40, 'z');
+auto b = std::move(a);                              // (1)
+
+std::optional<int> e;
+std::optional<int> three = 3;                       // (2)
+
+std::optional<std::optional<int>> nn = std::optional<int>{};   // (3)
+
+std::optional<int> o = 4;
+auto t = o.transform([](int x) { return x * 1.5; });          // (4)
+
+struct Boom {
+    explicit Boom(int v) { if (v < 0) throw std::runtime_error("neg"); }
+};
+std::optional<Boom> ob{std::in_place, 1};
+try { ob.emplace(-1); } catch (...) {}                         // (5)
+--- code
+#include <iostream>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <utility>
+struct Boom {
+    explicit Boom(int v) { if (v < 0) throw std::runtime_error("neg"); }
+};
+int main() {
+    std::optional<std::string> a = std::string(40, 'z');
+    auto b = std::move(a);
+    std::cout << a.has_value() << b->size() << ' ';
+    std::optional<int> e;
+    std::optional<int> three = 3;
+    std::cout << (e < 0) << (e == std::nullopt) << (three > 2) << (e < three) << (three == 3) << ' ';
+    std::optional<std::optional<int>> nn = std::optional<int>{};
+    std::cout << nn.has_value() << nn->has_value() << ' ';
+    std::optional<int> o = 4;
+    auto t = o.transform([](int x) { return x * 1.5; });
+    static_assert(std::is_same_v<decltype(t), std::optional<double>>);
+    std::cout << *t << ' ';
+    std::optional<Boom> ob{std::in_place, 1};
+    try { ob.emplace(-1); } catch (...) {}
+    std::cout << ob.has_value() << '\n';
+}
+--- expect
+140 11111 10 6 0
+--- cases
+err|int x = 1;\nstd::optional<int&> r = x;
+ok|int x = 1;\nstd::optional<std::reference_wrapper<int>> r = x;
+--- prompt
+Стандарт C++23 (`transform`). Довжину 40 обрано, щоб рядок точно не вмістився в малий буфер (SSO).
+
+{{CODE}}
+
+**А.** Після (1): чи `a.has_value()`? Що можна сказати про `*a`? Чому дорівнює `b->size()`?
+**Б.** Після (2): чому дорівнюють `e < 0`, `e == std::nullopt`, `three > 2`, `e < three`, `three == 3`? Сформулюйте правило порівняння порожнього optional.
+**В.** Після (3): чому дорівнюють `nn.has_value()` і `nn->has_value()`? Чому зовнішній optional не порожній?
+**Г.** Після (4): який тип має `t` і яке значення?
+**Д.** Після (5): чи `ob.has_value()`? Яку гарантію дає `emplace`, якщо конструктор кидає?
+**Е.** Чи коректне `std::optional<int&>` у C++23? Що використовують замість нього?
+--- answer
+А: так, true: переміщення з optional переміщує значення, але optional лишається «з значенням» — переміщеним рядком у дійсному, але невизначеному стані; b->size() = 40. Б: 1, 1, 1, 1, 1. Порожній optional рівний nullopt і менший за будь-яке значення; порівняння з T спершу перевіряє наявність значення. В: 1 і 0: зовнішній optional містить значення — порожній внутрішній optional, а це теж значення. Г: std::optional<double>, 6. Д: ні (0): emplace спершу знищує старе значення; якщо новий конструктор кидає, optional лишається порожнім — базова гарантія (старе значення втрачено). Е: ні: optional посилань у C++23 заборонено (дозволено лише з C++26); використовують std::optional<std::reference_wrapper<T>> або T*.
+--- explain
+**Чому.** Переміщувальний конструктор `optional` переміщує вміст, але не очищає джерело: `has_value()` джерела не змінюється. Для `my_optional` у лабі це правило зберігають, щоб поведінка збігалася з `std::optional`.
+
+Порядок: `nullopt` менший за будь-яке значення; два порожні — рівні. `optional<optional<int>>` розрізняє «немає результату» і «є результат — порожній optional».
+
+`emplace` не може дати строгої гарантії без зайвої копії: старе значення знищується до побудови нового.
+
+**Перевірено:** вивід `140 11111 10 6 0` (GCC і Clang, `-std=c++23`); `std::optional<int&>` — помилка компіляції.
+
+**Типова помилка:** після `std::move(a)` вважати `a` порожнім; `e < 0` — false.
+--- sources
+[Лекція 31, «Порівняння»], [Лекція 31, «C++23»], https://en.cppreference.com/w/cpp/utility/optional/optional, https://en.cppreference.com/w/cpp/utility/optional/operator_cmp, https://en.cppreference.com/w/cpp/utility/optional/emplace
+
+=== q105
+topic: Алгоритми STL (лаба 10)
+lecture: 24
+level: 3
+kind: remove/erase, unique, accumulate, бінарний пошук
+root: 0
+weight: 1.0
+--- show
+std::vector<int> v{3, 1, 4, 1, 5, 9, 2, 6};
+auto it = std::remove(v.begin(), v.end(), 1);       // (1)
+v.erase(it, v.end());                               // (2)
+
+std::vector<int> u{1, 1, 2, 1, 1, 3};
+u.erase(std::unique(u.begin(), u.end()), u.end());  // (3)
+
+std::vector<double> d{0.5, 0.5, 0.5};
+auto s1 = std::accumulate(d.begin(), d.end(), 0);   // (4)
+auto s2 = std::accumulate(d.begin(), d.end(), 0.0);
+
+std::vector<int> w{1, 2, 2, 2, 5};                  // (5)
+--- code
+#include <algorithm>
+#include <iostream>
+#include <numeric>
+#include <type_traits>
+#include <vector>
+int main() {
+    std::vector<int> v{3, 1, 4, 1, 5, 9, 2, 6};
+    auto it = std::remove(v.begin(), v.end(), 1);
+    std::cout << v.size() << (it - v.begin()) << ' ';
+    v.erase(it, v.end());
+    for (int e : v) std::cout << e;
+    std::vector<int> u{1, 1, 2, 1, 1, 3};
+    u.erase(std::unique(u.begin(), u.end()), u.end());
+    std::cout << ' ';
+    for (int e : u) std::cout << e;
+    std::vector<double> d{0.5, 0.5, 0.5};
+    auto s1 = std::accumulate(d.begin(), d.end(), 0);
+    auto s2 = std::accumulate(d.begin(), d.end(), 0.0);
+    static_assert(std::is_same_v<decltype(s1), int>);
+    std::cout << ' ' << s1 << ' ' << s2 << ' ';
+    std::vector<int> w{1, 2, 2, 2, 5};
+    auto lo = std::lower_bound(w.begin(), w.end(), 2) - w.begin();
+    auto hi = std::upper_bound(w.begin(), w.end(), 2) - w.begin();
+    auto l3 = std::lower_bound(w.begin(), w.end(), 3) - w.begin();
+    std::cout << lo << hi << l3 << std::binary_search(w.begin(), w.end(), 3) << ' ' << std::count_if(v.begin(), v.end(), [](int x) { return x % 2 == 0; }) << '\n';
+}
+--- expect
+86 345926 1213 0 1.5 1440 3
+--- prompt
+{{CODE}}
+
+**А.** Після (1): чому дорівнюють `v.size()` і `it - v.begin()`? Чому `remove` не зменшив вектор?
+**Б.** Що міститиме `v` після (2)?
+**В.** Що міститиме `u` після (3)? Чому одиниці лишилися двічі? Як прибрати всі повтори?
+**Г.** Чому дорівнюють `s1` і `s2` у (4)? Який тип у `s1`?
+**Д.** Для `w{1, 2, 2, 2, 5}` знайдіть індекси `lower_bound(2)`, `upper_bound(2)`, `lower_bound(3)` і значення `binary_search(3)`. Що поверне `equal_range(2)`?
+**Е.** Скільки парних чисел у `v` після (2)?
+--- answer
+А: 8 і 6. Алгоритми працюють з ітераторами й не можуть змінити розмір контейнера: remove зсуває «залишені» елементи на початок і повертає новий логічний кінець; хвіст має невизначені значення. Б: 3 4 5 9 2 6. В: 1 2 1 3: unique прибирає лише сусідні повтори. Щоб прибрати всі — спершу sort, потім unique + erase (або std::set). Г: s1 = 0 (тип int — за типом початкового значення: 0 + 0.5 → 0 на кожному кроці), s2 = 1.5. Д: 1, 4, 4, false; equal_range(2) — пара ітераторів [1, 4), тобто три двійки. Е: 3 (4, 2, 6).
+--- explain
+**Чому.** `std::remove` — «ущільнення» за значенням: збережені елементи переписуються вперед у тому самому порядку. Розмір змінює лише метод контейнера `erase` (або `std::erase(v, 1)` з C++20).
+
+`std::accumulate` накопичує в змінній **типу початкового значення**: з `0` (int) кожна сума `0 + 0.5` перетворюється назад на `int`.
+
+`lower_bound` — перший елемент, не менший за значення; `upper_bound` — перший, більший за значення. Обидва вимагають відсортованого діапазону.
+
+**Перевірено:** вивід `86 345926 1213 0 1.5 1440 3`; `static_assert` на тип `s1` проходить (GCC і Clang).
+
+**Типова помилка:** після `remove` вважати розмір 6; `s1 = 1.5`; `u` — `1 2 3`.
+--- sources
+[Лекція 24, «Алгоритми, що модифікують послідовність:»], [Лекція 24, «Алгоритми, що не модифікують послідовність:»], https://en.cppreference.com/w/cpp/algorithm/remove, https://en.cppreference.com/w/cpp/algorithm/accumulate, https://en.cppreference.com/w/cpp/algorithm/lower_bound
+
+=== q106
+topic: Алгоритми STL (лаба 10)
+lecture: 22, 24
+level: 4
+kind: Понад рівень лаби · стабільність, nth_element, minmax, перекриття, вставні ітератори
+root: 0
+weight: 2.0
+--- show
+auto even = [](int x) { return x % 2 == 0; };
+std::vector<int> v{5, 1, 4, 2, 3, 6};
+std::stable_partition(v.begin(), v.end(), even);              // (1)
+
+std::vector<int> w{7, 3, 9, 1, 5};
+std::nth_element(w.begin(), w.begin() + 2, w.end());          // (2)
+
+std::vector<int> m{3, 9, 1, 9, 1};
+auto mx = std::max_element(m.begin(), m.end());
+auto [mn2, mx2] = std::minmax_element(m.begin(), m.end());    // (3)
+
+std::vector<int> src{1, 2, 3, 4, 5};
+std::copy_backward(src.begin(), src.begin() + 3, src.begin() + 4);   // (4)
+
+std::vector<int> out;
+std::transform(src.begin(), src.end(), std::back_inserter(out),
+               [](int x) { return x * 10; });                 // (5)
+--- code
+#include <algorithm>
+#include <iostream>
+#include <iterator>
+#include <numeric>
+#include <string>
+#include <vector>
+int main() {
+    auto even = [](int x) { return x % 2 == 0; };
+    std::vector<int> v{5, 1, 4, 2, 3, 6};
+    std::stable_partition(v.begin(), v.end(), even);
+    for (int e : v) std::cout << e;
+    std::vector<int> w{7, 3, 9, 1, 5};
+    std::nth_element(w.begin(), w.begin() + 2, w.end());
+    bool ok = std::all_of(w.begin(), w.begin() + 2, [&](int x) { return x <= w[2]; }) && std::all_of(w.begin() + 3, w.end(), [&](int x) { return x >= w[2]; });
+    std::cout << ' ' << w[2] << ok << ' ';
+    std::vector<int> m{3, 9, 1, 9, 1};
+    auto mx = std::max_element(m.begin(), m.end());
+    auto [mn2, mx2] = std::minmax_element(m.begin(), m.end());
+    std::cout << (mx - m.begin()) << (mn2 - m.begin()) << (mx2 - m.begin()) << ' ';
+    std::vector<int> src{1, 2, 3, 4, 5};
+    std::copy_backward(src.begin(), src.begin() + 3, src.begin() + 4);
+    for (int e : src) std::cout << e;
+    std::vector<int> out;
+    std::transform(src.begin(), src.end(), std::back_inserter(out), [](int x) { return x * 10; });
+    std::cout << ' ' << out.size() << out.back() << ' ';
+    std::vector<std::string> words{"a", "b", "c"};
+    std::cout << std::accumulate(words.begin(), words.end(), std::string("-")) << '\n';
+}
+--- expect
+426513 51 123 11235 550 -abc
+--- cases
+err|std::vector<std::string> words{"a"};\nauto s = std::accumulate(words.begin(), words.end(), "");
+ok|std::vector<std::string> words{"a"};\nauto s = std::accumulate(words.begin(), words.end(), std::string());
+--- prompt
+{{CODE}}
+
+**А.** Що міститиме `v` після (1)? Чим `stable_partition` відрізняється від `partition`?
+**Б.** Після (2): що гарантовано про `w[2]` і про інші елементи? Чи гарантовано, що `w` повністю відсортований?
+**В.** Після (3): індекси `mx`, `mn2`, `mx2`. Чому `max_element` і `minmax_element` показують на різні дев'ятки?
+**Г.** Що міститиме `src` після (4)? Чому тут не можна використати `std::copy(src.begin(), src.begin() + 3, src.begin() + 1)`?
+**Д.** Після (5): чому дорівнюють `out.size()` і `out.back()`? Що сталося б, якби замість `std::back_inserter(out)` передали `out.begin()`?
+**Е.** Чому `std::accumulate(words.begin(), words.end(), "")` не компілюється, а з `std::string("-")` дає `-abc`?
+--- answer
+А: 4 2 6 5 1 3: парні на початку, непарні в кінці; stable_partition зберігає відносний порядок усередині груп, partition — ні. Б: w[2] = 5 — той елемент, що стояв би там після сортування; ліворуч — не більші, праворуч — не менші; повного сортування не гарантовано. В: 1, 2, 3: max_element повертає першу з рівних максимальних, а minmax_element — першу мінімальну й останню максимальну. Г: 1 1 2 3 5: copy_backward копіює з кінця, тож перекриття з зсувом праворуч безпечне. std::copy вимагає, щоб початок призначення не лежав у вихідному діапазоні, — інакше вона перезаписала б ще не скопійовані елементи (вийшло б 1 1 1 1 5), стандарт вважає це невизначеною поведінкою. Д: 5 і 50. out.begin() у порожньому векторі — запис за межі: алгоритми не додають елементів, невизначена поведінка. Е: з "" тип накопичувача — const char*, а const char* + std::string дає std::string, який не присвоюється назад у const char*. З std::string накопичувач — рядок, конкатенація працює.
+--- explain
+**Чому.** Алгоритми працюють через ітератори й ніколи не змінюють розмір контейнера; додавати елементи вміють лише вставні ітератори (`back_inserter`, `inserter`).
+
+`nth_element` — часткове впорядкування за O(n): гарантується лише позиція n-го елемента й розбиття відносно нього. `minmax_element` повертає останній максимум, щоб пара узгоджувалася зі стабільним сортуванням.
+
+**Перевірено:** вивід `426513 51 123 11235 550 -abc`; перевірка розбиття після `nth_element` проходить; `accumulate` з `""` — помилка в GCC і Clang.
+
+**Типова помилка:** `mx2 = 1`; після `copy_backward` — `1 2 3 4 5`; вважати, що `std::transform` у `out.begin()` «додасть» елементи.
+--- sources
+[Лекція 24, «Алгоритми, що модифікують послідовність:»], [Лекція 22, «<iterator> — допоміжні засоби роботи з ітераторами»], https://en.cppreference.com/w/cpp/algorithm/stable_partition, https://en.cppreference.com/w/cpp/algorithm/minmax_element, https://en.cppreference.com/w/cpp/algorithm/copy_backward
+
+=== q108
+topic: Динамічна пам'ять і розумні вказівники
+lecture: 31
+level: 3
+kind: Мідтерм · хто володіє, lock(), дійсність сирих вказівників
+root: 12
+weight: 1.0
+--- show
+auto sp = std::make_shared<int>(7);
+std::weak_ptr<int> wp = sp;
+int* raw = sp.get();
+auto sp2 = sp;                              // (I)
+sp.reset();                                 // (II)
+auto up = std::make_unique<int>(3);
+int* r2 = up.get();
+std::shared_ptr<int> sp3 = std::move(up);   // (III)
+sp2.reset();                                // (IV)
+--- code
+#include <iostream>
+#include <memory>
+#include <utility>
+int main() {
+    auto sp = std::make_shared<int>(7);
+    std::weak_ptr<int> wp = sp;
+    int* raw = sp.get();
+    auto sp2 = sp;
+    std::cout << sp.use_count() << ' ';
+    sp.reset();
+    std::cout << sp2.use_count() << (wp.lock() != nullptr) << *raw << ' ';
+    auto up = std::make_unique<int>(3);
+    int* r2 = up.get();
+    std::shared_ptr<int> sp3 = std::move(up);
+    std::cout << (up == nullptr) << sp3.use_count() << *r2 << ' ';
+    sp2.reset();
+    std::cout << wp.expired() << (wp.lock() == nullptr) << '\n';
+}
+--- expect
+2 117 113 11
+--- prompt
+**Довідка.** `std::unique_ptr` — єдиний власник; `std::shared_ptr` — спільне володіння з лічильником; `std::weak_ptr` — спостерігач, що не впливає на лічильник; `lock()` повертає непорожній `shared_ptr`, лише якщо об'єкт ще живий.
+
+{{CODE}}
+
+**А.** Хто володіє `int` зі значенням 7 після (I)? Чому дорівнює `sp.use_count()`?
+**Б.** Чи поверне `wp.lock()` непорожній вказівник після (II)? Після (IV)?
+**В.** Чи можна розіменувати `raw` після (II)? Після (IV)? А `r2` після (III)?
+**Г.** Хто володіє `int` зі значенням 3 після (III)? Чи треба окремо викликати `delete raw` або `delete r2`?
+--- answer
+А: sp і sp2, use_count = 2. Б: після (II) — так: sp2 ще володіє; після (IV) — ні: останній власник звільнив об'єкт, wp.expired() == true. В: raw після (II) — так (*raw = 7), після (IV) — ні: висячий вказівник, розіменування — невизначена поведінка; r2 після (III) — так (*r2 = 3): володіння перейшло до sp3, адреса не змінилася. Г: sp3 (up порожній). Ні: обома об'єктами керують розумні вказівники; delete на тих самих адресах — подвійне звільнення.
+--- explain
+**Чому.** Сирий вказівник, отриманий через `get()`, лише спостерігає: він дійсний, поки живий об'єкт, тобто поки існує хоча б один `shared_ptr`-власник. `weak_ptr` дозволяє перевірити це безпечно через `lock()` чи `expired()`.
+
+`shared_ptr` можна створити з `unique_ptr&&`: володіння переходить, адреса об'єкта лишається тією самою.
+
+**Перевірено:** вивід `2 117 113 11` (GCC і Clang, ASan без помилок). Розіменування `raw` після (IV) у програму не входить — це невизначена поведінка.
+
+**Типова помилка:** після (II) вважати, що `raw` висячий, бо «`sp` скинуто»; після (III) — що `r2` став недійсним.
+--- sources
+[Лекція 31, «std::shared_ptr»], [Лекція 31, «std::weak_ptr»], [Лекція 31, «std::unique_ptr»], https://en.cppreference.com/w/cpp/memory/weak_ptr/lock
+
+=== q109
+topic: Динамічна пам'ять і розумні вказівники
+lecture: 05, 31
+level: 4
+kind: Понад мідтерм · масиви в розумних вказівниках, aliasing, подвійне володіння
+root: 28
+weight: 1.0
+--- show
+std::unique_ptr<int[]> ua(new int[3]{1, 2, 3});          // (I)
+std::shared_ptr<int> bad(new int[3]);                    // (II)
+std::shared_ptr<int[]> sa(new int[3]{4, 5, 6});          // (III)
+auto ms = std::make_shared<int[]>(4);                    // (IV)
+std::shared_ptr<int> third(sa, &sa[2]);                  // (V)
+int* p = ua.get();
+ua.reset();                                              // (VI)
+std::unique_ptr<int> u2(new int(1));
+std::unique_ptr<int> u3(u2.get());                       // (VII)
+--- code
+#include <iostream>
+#include <memory>
+int main() {
+    std::unique_ptr<int[]> ua(new int[3]{1, 2, 3});
+    std::cout << ua[1] << ' ';
+    std::shared_ptr<int[]> sa(new int[3]{4, 5, 6});
+    auto ms = std::make_shared<int[]>(4);
+    std::shared_ptr<int> third(sa, &sa[2]);
+    std::cout << sa[1] << ms[3] << ' ' << *third << sa.use_count() << ' ';
+    int* p = ua.get();
+    ua.reset();
+    std::cout << (ua == nullptr) << (p != nullptr) << ' ' << sizeof(std::unique_ptr<int>) << sizeof(std::shared_ptr<int>) << '\n';
+}
+--- expect
+2 50 62 11 816
+--- cases
+err|std::unique_ptr<int[]> ua(new int[3]);\nint x = *ua;
+ok|std::unique_ptr<int[]> ua(new int[3]);\nint x = ua[0];
+err|std::unique_ptr<int> u(new int(1));\nint x = u[0];
+--- prompt
+Платформа: x86-64 Linux, вказівник — 8 байтів.
+
+{{CODE}}
+
+**А.** Чому (I) коректний, а (II) — помилка, хоча обидва компілюються? Що саме піде не так у (II)?
+**Б.** Чому дорівнюють `sa[1]` після (III) і `ms[3]` після (IV)? Чим ініціалізовано елементи `make_shared<int[]>(4)`?
+**В.** Після (V): чому дорівнюють `*third` і `sa.use_count()`?
+**Г.** Після (VI): чи `ua` порожній? Чи `p` ненульовий? Чи можна читати `p[0]`?
+**Д.** Що станеться наприкінці області видимості через (VII)?
+**Е.** Чому `sizeof(std::unique_ptr<int>)` дорівнює 8, а `sizeof(std::shared_ptr<int>)` — 16? Чи можна написати `*ua` для `unique_ptr<int[]>` і `u[0]` для `unique_ptr<int>`?
+--- answer
+А: unique_ptr<int[]> викликає delete[], а shared_ptr<int> за замовчуванням — delete для пам'яті з new[]: невизначена поведінка. Виправлення: shared_ptr<int[]> (C++17) або власний deleter. Б: 5 і 0: make_shared<int[]>(N) (C++20) ініціалізує елементи значенням — нулями. В: 6 і 2: aliasing-конструктор ділить лічильник з sa, а вказує на третій елемент. Г: так; так — p не обнуляється, але став висячим: читати p[0] — невизначена поведінка. Д: два unique_ptr вважають себе власниками однієї адреси — подвійне звільнення (delete двічі), невизначена поведінка. Е: unique_ptr з типовим deleter зберігає лише вказівник (deleter порожній); shared_ptr — вказівник на об'єкт і вказівник на контрольний блок. *ua — помилка: для масиву є лише operator[]; u[0] — помилка: для одиночного об'єкта operator[] немає.
+--- explain
+**Чому.** Форма звільнення мусить відповідати формі виділення: `new` → `delete`, `new[]` → `delete[]`. Спеціалізації `unique_ptr<T[]>` і `shared_ptr<T[]>` викликають `delete[]` і мають `operator[]`, а не `*` чи `->`.
+
+Будь-який сирий вказівник має потрапити під володіння розумного вказівника **рівно один раз**; другий власник з того самого `get()` — гарантоване подвійне звільнення.
+
+**Перевірено:** вивід `2 50 62 11 816` (GCC і Clang, ASan без помилок); `*ua` для масиву і `u[0]` для одиночного — помилки компіляції. Рядки (II) і (VII) у програму не входять — це невизначена поведінка.
+
+**Типова помилка:** вважати (II) коректним, «бо shared_ptr сам знає, що звільняти»; вважати, що після `reset()` `p` стає `nullptr`.
+--- sources
+[Лекція 05, «Вираз new та оператор new»], [Лекція 31, «std::unique_ptr»], [Лекція 31, «std::shared_ptr»], https://en.cppreference.com/w/cpp/memory/shared_ptr/make_shared, https://en.cppreference.com/w/cpp/memory/unique_ptr

@@ -13,7 +13,8 @@ import {fileURLToPath} from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 const bankDir = process.argv[2];
-const claudeMd = process.argv[3] || path.join(root, '..', 'CLAUDE.md');
+// Правила: явний шлях, інакше site/rules.md з репозиторію, інакше ../CLAUDE.md.
+const claudeMd = process.argv[3] || [path.join(here, 'rules.md'), path.join(root, '..', 'CLAUDE.md')].find(f => fs.existsSync(f));
 if (!bankDir) { console.error('вкажіть теку з questions_qNN.json'); process.exit(1); }
 
 const NUMF = ['n', 'level', 'root'];

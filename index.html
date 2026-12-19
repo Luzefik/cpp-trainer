@@ -281,7 +281,7 @@ tr.done td:first-child{text-decoration:line-through}
     <div class="bar">
       <label>Формат<select id="gf"><option value="topic">тест на тему</option><option value="midterm">мідтерм (§4)</option><option value="lab">опитування до лаби (§3)</option></select></label>
       <label class="grow">Тема або лаба<input id="gt" list="topics" placeholder="напр. my_vector, шаблони, карта пам'яті"></label>
-      <label>Рівень<select id="gl"><option value="1">1 · база</option><option value="2" selected>2 · стандарт</option><option value="3">3 · поглиблений</option></select></label>
+      <label>Рівень<select id="gl"><option value="1">1 · база</option><option value="2" selected>2 · стандарт</option><option value="3">3 · поглиблений</option><option value="4">4 · понад контрольну</option></select></label>
       <label>Питань<input id="gn" type="number" min="1" max="10" value="5" style="width:80px"></label>
       <button class="pri" data-act="gen">Згенерувати</button>
     </div>
@@ -296,7 +296,7 @@ tr.done td:first-child{text-decoration:line-through}
   <div class="bar">
     <label class="grow">Пошук<input id="fq" type="search" placeholder="текст, код, лекція…"></label>
     <label>Тема<select id="ft"></select></label>
-    <label>Рівень<select id="fl"><option value="">усі</option><option>1</option><option>2</option><option>3</option></select></label>
+    <label>Рівень<select id="fl"><option value="">усі</option><option>1</option><option>2</option><option>3</option><option value="4">4 · понад контрольну</option></select></label>
     <label>Статус<select id="fs"><option value="">усі</option><option value="verified">перевірені</option><option value="draft">чернетки</option></select></label>
     <button class="pri" data-w data-act="newq">+ Нове питання</button>
   </div>
@@ -308,12 +308,14 @@ tr.done td:first-child{text-decoration:line-through}
   <p class="lead">Питання по одному, як на папері. Напишіть відповідь і коротке «чому» — Claude окремо перевірить відповідь і пояснення за правилами курсу. Результати йдуть у ваш приватний аналіз помилок, а знеособлено — у загальну статистику (вимикається на вкладці «Загальна статистика»).</p>
   <div class="bar">
     <label>Тема<select id="pt"></select></label>
+    <label>Складність<select id="plv"><option value="">будь-яка</option><option value="1">1 · база</option><option value="2">2 · стандарт</option><option value="3">3 · поглиблений</option><option value="4">4 · понад контрольну</option><option value="34">3–4 · лише складні</option></select></label>
     <label>Звідки<select id="psrc"><option value="gen">згенеровані (нові щоразу)</option><option value="mix">змішано</option><option value="bank">банк питань</option></select></label>
     <label>Скільки<select id="pn"><option>5</option><option selected>8</option><option>10</option><option value="99">усі</option></select></label>
     <label>Шкала<select id="psc"><option value="mid">мідтерм: +бал / −2×бал</option><option value="lab">опитування: все або нічого</option></select></label>
     <label style="display:flex;gap:8px;align-items:center;padding-bottom:10px"><input type="checkbox" id="pv" checked>лише перевірені</label>
     <button class="pri" data-act="pstart">Почати</button>
   </div>
+  <p class="lead" style="font-size:14px;margin-top:-4px">Рівні: <b>1</b> — база, з підказками; <b>2</b> — як на опитуваннях і мідтермі; <b>3</b> — поглиблений: 2–3 теми в одному сценарії, «чому» й «запропонуйте виправлення»; <b>4</b> — понад контрольну: граничні випадки стандарту й пастки, на яких помиляються й досвідчені.</p>
   <div id="prbox"></div>
 </section>
 
@@ -1299,6 +1301,9 @@ function renderShelf() {
   $('#shelf').innerHTML = (ex.length ? `<div class="grp"><h3>Теми іспиту</h3></div>${box}<div class="shelf" style="margin-top:16px">${ex.map(topicCard).join('')}</div><div class="grp"><h3>Решта тем курсу</h3></div>` : '') + `<div class="shelf">${rest.map(topicCard).join('')}</div>`;
 }
 
+// Рівні складності: '' — будь-який, '12' — 1–2, '34' — 3–4, інакше точний рівень.
+const LVN = {'1':'1', '2':'2', '3':'3', '4':'4', '12':'1–2', '34':'3–4'};
+const lvOk = (q, lv) => !lv || (lv === '12' ? +q.level <= 2 : lv === '34' ? +q.level >= 3 : +q.level === +lv);
 const FMT = {exam:'Іспит', midterm:'Мідтерм', lab:'Опитування до лаби', topic:'Тест на тему'};
 function testQs(t) { return (t.qids || []).map(id => S.q.find(q => q.id === id)).filter(Boolean); }
 let tpHtml = '';
@@ -1321,7 +1326,7 @@ function renderTopicBox() {
   const qs = verified().filter(q => q.topic === T);
   const tp = tplFor(T);
   const genRow = tp.length ? `<div class="rw" style="border-bottom:1px solid var(--line);padding-bottom:10px"><span class="nm"><b>Згенерований тест</b> <span class="tag ok">✓ кожен варіант перевірено GCC і Clang</span><br><span style="font-size:14px;color:var(--mute)">Нові числа, імена й порядок щоразу — відповіді не завчити. ${tp.length} шабл. × ${GT.SEEDS} варіантів.</span></span><span class="acts"><button class="pri" data-act="gentest">Пройти</button></span></div>` : '';
-  const testBox = `<div class="sheet"><div class="qhead"><h3>Тести: ${esc(T)}</h3><span class="acts">${qs.length ? `<button data-act="tquick">Усі ${qs.length} питання банку підряд</button>` : ''}<button data-w data-act="gentopic">Попросити Claude про варіант</button></span></div>${genRow || tests.length ? '<div class="list">' + genRow + tests.map(x => `<div class="rw" style="border-bottom:1px solid var(--line);padding-bottom:10px"><span class="nm"><b>${esc(x.title)}</b> <span class="tag">${esc(FMT[x.format] || '')}</span> <span class="tag">рівень ${esc(x.level)}</span> ${x.status === 'verified' ? '<span class="tag ok">✓ перевірено</span>' : '<span class="tag dr">чернетка</span>'}</span><span class="acts">${x.qids ? `<button class="ghost" data-act="tstart" data-id="${esc(x.id)}">Пройти</button>` : ''}<button class="ghost" data-act="topen" data-id="${esc(x.id)}">Варіант і ключ</button></span></div>`).join('') + '</div>' : `<p class="lead" style="margin:0">Готових тестів на цю тему ще немає. ${qs.length ? 'Можна пройти перевірені питання з банку підряд або згенерувати варіант.' : 'Додайте питання в банк або рядок у «Що додати».'}</p>`}</div>`;
+  const testBox = `<div class="sheet"><div class="qhead"><h3>Тести: ${esc(T)}</h3><span class="acts">${qs.length ? `<button data-act="tquick">Усі ${qs.length} питань банку підряд</button>` + ['12', '3', '4'].map(l => { const k = qs.filter(q => lvOk(q, l)).length; return k && k < qs.length ? `<button class="ghost" data-act="tquick" data-lv="${l}" title="Лише питання рівня ${LVN[l]}">Рівень ${LVN[l]} · ${k}</button>` : ''; }).join('') : ''}<button data-w data-act="gentopic">Попросити Claude про варіант</button></span></div>${genRow || tests.length ? '<div class="list">' + genRow + tests.map(x => `<div class="rw" style="border-bottom:1px solid var(--line);padding-bottom:10px"><span class="nm"><b>${esc(x.title)}</b> <span class="tag">${esc(FMT[x.format] || '')}</span> <span class="tag">рівень ${esc(x.level)}</span> ${x.status === 'verified' ? '<span class="tag ok">✓ перевірено</span>' : '<span class="tag dr">чернетка</span>'}</span><span class="acts">${x.qids ? `<button class="ghost" data-act="tstart" data-id="${esc(x.id)}">Пройти</button>` : ''}<button class="ghost" data-act="topen" data-id="${esc(x.id)}">Варіант і ключ</button></span></div>`).join('') + '</div>' : `<p class="lead" style="margin:0">Готових тестів на цю тему ще немає. ${qs.length ? 'Можна пройти перевірені питання з банку підряд або згенерувати варіант.' : 'Додайте питання в банк або рядок у «Що додати».'}</p>`}</div>`;
   const vids = vidsOf(T).length ? `<h3 style="margin:26px 0 10px">Відео: CppCon «Back to Basics»</h3><ul class="vids">${vidsOf(T).map(([x, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(x)}</a></li>`).join('')}</ul>` : '';
   const ord = [...NOTES].sort((a, b) => (a.exam || 99) - (b.exam || 99)).map(x => x.topic), at = ord.indexOf(T);
   const pn = at < 0 ? '' : `<div class="pn">${at > 0 ? `<a class="btn" href="${topicHref(ord[at - 1])}">← ${esc(ord[at - 1])}</a>` : '<span></span>'}${at < ord.length - 1 ? `<a class="btn" href="${topicHref(ord[at + 1])}">${esc(ord[at + 1])} →</a>` : ''}</div>`;
@@ -1371,7 +1376,7 @@ function renderPractice() {
   selOpts($('#pt'), allTopics().filter(t => S.q.some(q => q.topic === t) || tplFor(t).length).map(t => [t, t]), 'усі теми');
   const P = S.pr, box = $('#prbox');
   if (!P) { box.innerHTML = '<div class="empty">Оберіть тему й натисніть «Почати», або пройдіть тест на вкладці «Теми».</div>'; return; }
-  if (!P.list.length) { box.innerHTML = '<div class="empty">Немає питань за цими умовами. Зніміть «лише перевірені» або оберіть іншу тему.</div>'; return; }
+  if (!P.list.length) { box.innerHTML = '<div class="empty">Немає питань за цими умовами. Зніміть «лише перевірені», оберіть іншу тему або інший рівень складності.</div>'; return; }
   const max = P.list.reduce((s, q) => s + W(q), 0);
   const sum = P.marks.reduce((s, m, i) => s + got(P, i), 0);
   const done = P.i >= P.list.length;
@@ -1494,9 +1499,9 @@ function render() {
 }
 
 const FORMS = {
-  questions: [['topic','Тема','text','topics'],['lecture','Лекція (номер або назва)','text'],['level','Рівень','select',[[1,'1 · база'],[2,'2 · стандарт'],[3,'3 · поглиблений']]],['kind','Тип підпункту','text','kinds'],['root','Типова помилка (§9)','root'],['weight','Вага, бала','text'],['prompt','Умова: Markdown, код у ```cpp … ```','area',9],['answer','Відповідь (коротко)','area',2],['explain','Пояснення: чому, типова помилка, мінімальний приклад','area',7],['sources','Джерела: лекція, cppreference','area',2],['status','Статус','select',[['draft','Чернетка'],['verified','Перевірено компілятором']]],['verifiedWith','Чим перевірено: компілятори, прапорці, дата','text']],
+  questions: [['topic','Тема','text','topics'],['lecture','Лекція (номер або назва)','text'],['level','Рівень','select',[[1,'1 · база'],[2,'2 · стандарт'],[3,'3 · поглиблений'],[4,'4 · понад контрольну']]],['kind','Тип підпункту','text','kinds'],['root','Типова помилка (§9)','root'],['weight','Вага, бала','text'],['prompt','Умова: Markdown, код у ```cpp … ```','area',9],['answer','Відповідь (коротко)','area',2],['explain','Пояснення: чому, типова помилка, мінімальний приклад','area',7],['sources','Джерела: лекція, cppreference','area',2],['status','Статус','select',[['draft','Чернетка'],['verified','Перевірено компілятором']]],['verifiedWith','Чим перевірено: компілятори, прапорці, дата','text']],
   spec: [['order','Порядок','number'],['title','Заголовок','text'],['body','Текст (Markdown)','area',24]],
-  tests: [['title','Назва','text'],['format','Формат','select',[['topic','Тест на тему'],['midterm','Мідтерм'],['exam','Іспит'],['lab','Опитування до лаби']]],['topic','Тема','text','topics'],['level','Рівень','select',[[1,'1'],[2,'2'],[3,'3']]],['status','Статус','select',[['draft','Чернетка'],['verified','Ключ перевірено компілятором']]],['variant','Варіант без відповідей (Markdown)','area',14],['key','Ключ (Markdown, формат §8)','area',14]],
+  tests: [['title','Назва','text'],['format','Формат','select',[['topic','Тест на тему'],['midterm','Мідтерм'],['exam','Іспит'],['lab','Опитування до лаби']]],['topic','Тема','text','topics'],['level','Рівень','select',[[1,'1'],[2,'2'],[3,'3'],[4,'4']]],['status','Статус','select',[['draft','Чернетка'],['verified','Ключ перевірено компілятором']]],['variant','Варіант без відповідей (Markdown)','area',14],['key','Ключ (Markdown, формат §8)','area',14]],
   todo: [['what','Що додати','text'],['topic','Тема','text','topics'],['kind','Тип','select',TODO_KINDS.map(k => [k, k])],['priority','Пріоритет','select',PRIO],['status','Статус','select',TSTAT],['note','Подробиці (необов\'язково)','area',4]],
   note: [['title','Що я плутаю','text'],['topic','Тема','text','topics'],['idea','Як правильно','area',3],['source','Звідки (необов\'язково): тест, лаба, мідтерм','text']]
 };
@@ -1806,7 +1811,7 @@ document.addEventListener('click', async e => {
   else if (a === 'topen') { S.testTab = 'variant'; location.hash = '#test/' + id; }
   else if (a === 'ttab') { S.testTab = b.dataset.v; renderTopicBox(); }
   else if (a === 'tstart') { const t = S.tests.find(x => x.id === id); if (t) startPractice(testQs(t), t.title); }
-  else if (a === 'tquick') startPractice(verified().filter(q => q.topic === S.topic), S.topic);
+  else if (a === 'tquick') { const lv = b.dataset.lv || ''; startPractice(verified().filter(q => q.topic === S.topic && lvOk(q, lv)), S.topic + (lv ? ' · рівень ' + LVN[lv] : '')); }
   else if (a === 'gentest') { const tids = tplFor(S.topic).map(t => t.id); startPractice(genSet(tids, tids.length * Math.ceil(3 / tids.length)), S.topic + ' · згенерований'); }
   else if (a === 'genmix') startPractice(genSet(shuf(GT.list.map(t => t.id)).slice(0, 8), 8), 'Згенерований мікс');
   else if (a === 'gentopic') { $('#gt').value = S.topic || ''; location.hash = '#topics'; setTimeout(() => $('#gen').scrollIntoView({block:'center'}), 60); }
@@ -1827,13 +1832,13 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'pstart' || a === 'trainq') {
     if (a === 'trainq') { startPractice(S.q.filter(q => q.id === id), 'Одне питання'); return; }
-    const pt = $('#pt').value, pv = $('#pv').checked, src = $('#psrc').value, n = +$('#pn').value;
-    const bank = shuf(S.q.filter(q => (!pt || q.topic === pt) && (!pv || q.status === 'verified')));
-    const tids = shuf((pt ? tplFor(pt) : GT.list).map(t => t.id));
+    const pt = $('#pt').value, pv = $('#pv').checked, src = $('#psrc').value, n = +$('#pn').value, lv = $('#plv').value;
+    const bank = shuf(S.q.filter(q => (!pt || q.topic === pt) && (!pv || q.status === 'verified') && lvOk(q, lv)));
+    const tids = shuf((pt ? tplFor(pt) : GT.list).filter(t => lvOk(t, lv)).map(t => t.id));
     const gn = Math.min(n, tids.length * 3);
     let list = src === 'bank' || !tids.length ? bank.slice(0, n) : src === 'gen' ? genSet(tids, gn) : shuf([...genSet(tids, Math.ceil(Math.min(n, bank.length + gn) / 2)), ...bank]).slice(0, Math.min(n, bank.length + gn));
-    if (src !== 'bank' && !tids.length) toast('На цю тему ще немає генератора — беру питання з банку.');
-    startPractice(list, pt || 'Усі теми');
+    if (src !== 'bank' && !tids.length) toast(lv ? 'Для цієї теми й рівня генератора немає — беру питання з банку.' : 'На цю тему ще немає генератора — беру питання з банку.');
+    startPractice(list, (pt || 'Усі теми') + (lv ? ' · рівень ' + LVN[lv] : ''));
   }
   else if (a === 'pagain') { const P = S.pr; startPractice(P.list.map(q => q.gen ? GT.random(q.tid, new Set([q.seed])) : q), P.title); }
   else if (a === 'pmanual') { S.pr.ans = ($('#pans') || {}).value || S.pr.ans; S.pr.phase = 'manual'; renderPractice(); }

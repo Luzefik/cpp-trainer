@@ -1,8 +1,40 @@
-// Визначає сегмент, у якому лежить адреса (macOS / Mach-O), назвами секцій ELF з курсу.
-// __TEXT,__text -> Text; __TEXT,__cstring/__const, __DATA_CONST -> ReadOnly Data;
+// Визначає сегмент, у якому лежить адреса, назвами секцій ELF з курсу.
+// macOS / Mach-O: __TEXT,__text -> Text; __TEXT,__cstring/__const, __DATA_CONST -> ReadOnly Data;
 // __DATA,__data -> Data; __DATA,__bss/__common -> BSS; зона malloc -> Heap; поруч зі стеком main -> Stack.
+// Linux / ELF: відображення самої програми з /proc/self/maps (r-x -> Text, r-- -> ReadOnly Data),
+// [__data_start, edata) -> Data, [__bss_start, end) -> BSS, [heap] і анонімні rw -> Heap, [stack] -> Stack.
 #pragma once
 #include <cstdint>
+#ifdef __linux__
+#include <cstdio>
+#include <cstring>
+#include <unistd.h>
+extern "C" char __data_start, edata, __bss_start, end;
+inline const void* where_stack_ref = nullptr;
+inline const char* where(const void* p) {
+    auto a = reinterpret_cast<std::uintptr_t>(p);
+    if (a >= reinterpret_cast<std::uintptr_t>(&__data_start) && a < reinterpret_cast<std::uintptr_t>(&edata)) return "Data";
+    if (a >= reinterpret_cast<std::uintptr_t>(&__bss_start) && a < reinterpret_cast<std::uintptr_t>(&end)) return "BSS";
+    char exe[4096] = {};
+    if (readlink("/proc/self/exe", exe, sizeof exe - 1) < 0) return "?";
+    FILE* f = std::fopen("/proc/self/maps", "r");
+    if (!f) return "?";
+    char line[4096];
+    const char* res = "?";
+    while (std::fgets(line, sizeof line, f)) {
+        unsigned long lo = 0, hi = 0;
+        char perm[8] = {}, path[4096] = {};
+        if (std::sscanf(line, "%lx-%lx %7s %*s %*s %*s %4095[^\n]", &lo, &hi, perm, path) < 3) continue;
+        if (a < lo || a >= hi) continue;
+        if (!std::strcmp(path, exe)) res = perm[2] == 'x' ? "Text" : perm[1] == 'w' ? "Data" : "ReadOnly Data";
+        else if (!std::strcmp(path, "[stack]")) res = "Stack";
+        else if (!std::strcmp(path, "[heap]") || (path[0] == 0 && perm[1] == 'w')) res = "Heap";
+        break;
+    }
+    std::fclose(f);
+    return res;
+}
+#else
 #include <mach-o/getsect.h>
 #include <mach-o/ldsyms.h>
 #include <malloc/malloc.h>
@@ -40,3 +72,4 @@ inline const char* where(const void* p) {
     if (s && a > s - (1 << 20) && a < s + (1 << 20)) return "Stack";
     return "?";
 }
+#endif

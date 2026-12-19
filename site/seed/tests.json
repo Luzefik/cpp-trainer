@@ -373,5 +373,338 @@
   "title": "Завдання у форматі іспиту: Ranges, модулі, рефлексія",
   "topic": "Ranges, модулі, рефлексія",
   "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-exam3",
+  "format": "exam",
+  "level": 4,
+  "topic": "Іспит",
+  "title": "Варіант 3 · рівень 4 (понад іспит)",
+  "qids": [
+   "q70",
+   "q72",
+   "q74",
+   "q76",
+   "q78",
+   "q80",
+   "q82",
+   "q84",
+   "q86",
+   "q88"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-exam4",
+  "format": "exam",
+  "level": 3,
+  "topic": "Іспит",
+  "title": "Варіант 4 · рівень 3",
+  "qids": [
+   "q71",
+   "q73",
+   "q75",
+   "q77",
+   "q79",
+   "q81",
+   "q83",
+   "q85",
+   "q87",
+   "q89"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-midterm2",
+  "format": "midterm",
+  "level": 3,
+  "topic": "Мідтерм: типові помилки",
+  "title": "Мідтерм: варіант 2 · рівень 3",
+  "qids": [
+   "q90",
+   "q108",
+   "q102",
+   "q81",
+   "q92",
+   "q94",
+   "q71",
+   "q96",
+   "q98",
+   "q100"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-midterm3",
+  "format": "midterm",
+  "level": 4,
+  "topic": "Мідтерм: типові помилки",
+  "title": "Мідтерм: варіант 3 · рівень 4 (понад мідтерм)",
+  "qids": [
+   "q91",
+   "q109",
+   "q107",
+   "q80",
+   "q93",
+   "q95",
+   "q70",
+   "q97",
+   "q99",
+   "q101"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard01",
+  "format": "topic",
+  "level": 4,
+  "topic": "Шаблони",
+  "title": "Складніше за контрольну: Шаблони",
+  "qids": [
+   "q71",
+   "q70"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard02",
+  "format": "topic",
+  "level": 4,
+  "topic": "Спеціалізація та перевантаження шаблонів",
+  "title": "Складніше за контрольну: Спеціалізація та перевантаження шаблонів",
+  "qids": [
+   "q73",
+   "q72"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard03",
+  "format": "topic",
+  "level": 4,
+  "topic": "Концепції",
+  "title": "Складніше за контрольну: Концепції",
+  "qids": [
+   "q75",
+   "q74"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard04",
+  "format": "topic",
+  "level": 4,
+  "topic": "Успадкування й поліморфізм",
+  "title": "Складніше за контрольну: Успадкування й поліморфізм",
+  "qids": [
+   "q77",
+   "q76"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard05",
+  "format": "topic",
+  "level": 4,
+  "topic": "Віртуальні функції та vtable",
+  "title": "Складніше за контрольну: Віртуальні функції та vtable",
+  "qids": [
+   "q79",
+   "q78"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard06",
+  "format": "topic",
+  "level": 4,
+  "topic": "Класи та час життя",
+  "title": "Складніше за контрольну: Класи та час життя",
+  "qids": [
+   "q81",
+   "q80"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard07",
+  "format": "topic",
+  "level": 4,
+  "topic": "Динамічна пам'ять і розумні вказівники",
+  "title": "Складніше за контрольну: Динамічна пам'ять і розумні вказівники",
+  "qids": [
+   "q108",
+   "q83",
+   "q109",
+   "q82"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard08",
+  "format": "topic",
+  "level": 4,
+  "topic": "Словникові типи",
+  "title": "Складніше за контрольну: Словникові типи",
+  "qids": [
+   "q85",
+   "q84"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard09",
+  "format": "topic",
+  "level": 4,
+  "topic": "Контейнери й ітератори",
+  "title": "Складніше за контрольну: Контейнери й ітератори",
+  "qids": [
+   "q87",
+   "q86"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard10",
+  "format": "topic",
+  "level": 4,
+  "topic": "Ranges, модулі, рефлексія",
+  "title": "Складніше за контрольну: Ranges, модулі, рефлексія",
+  "qids": [
+   "q89",
+   "q88"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard11",
+  "format": "topic",
+  "level": 4,
+  "topic": "Фундаментальні типи та перетворення",
+  "title": "Складніше за контрольну: Фундаментальні типи та перетворення",
+  "qids": [
+   "q90",
+   "q91"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard12",
+  "format": "topic",
+  "level": 4,
+  "topic": "Посилання, переміщення, forwarding",
+  "title": "Складніше за контрольну: Посилання, переміщення, forwarding",
+  "qids": [
+   "q92",
+   "q93"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard13",
+  "format": "topic",
+  "level": 4,
+  "topic": "Ініціалізація: агрегати, звуження",
+  "title": "Складніше за контрольну: Ініціалізація: агрегати, звуження",
+  "qids": [
+   "q94",
+   "q95"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard14",
+  "format": "topic",
+  "level": 4,
+  "topic": "Перевантаження та constexpr",
+  "title": "Складніше за контрольну: Перевантаження та constexpr",
+  "qids": [
+   "q96",
+   "q97"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard15",
+  "format": "topic",
+  "level": 4,
+  "topic": "Виключення і RAII",
+  "title": "Складніше за контрольну: Виключення і RAII",
+  "qids": [
+   "q98",
+   "q99"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard16",
+  "format": "topic",
+  "level": 4,
+  "topic": "Препроцесор",
+  "title": "Складніше за контрольну: Препроцесор",
+  "qids": [
+   "q100",
+   "q101"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard17",
+  "format": "topic",
+  "level": 4,
+  "topic": "Карта пам'яті",
+  "title": "Складніше за контрольну: Карта пам'яті",
+  "qids": [
+   "q102",
+   "q107"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard18",
+  "format": "topic",
+  "level": 4,
+  "topic": "my_optional (лаби 3–4)",
+  "title": "Складніше за контрольну: my_optional (лаби 3–4)",
+  "qids": [
+   "q103",
+   "q104"
+  ]
+ },
+ {
+  "status": "verified",
+  "createdAt": "2026-12-19T23:00:00.000Z",
+  "id": "t-hard19",
+  "format": "topic",
+  "level": 4,
+  "topic": "Алгоритми STL (лаба 10)",
+  "title": "Складніше за контрольну: Алгоритми STL (лаба 10)",
+  "qids": [
+   "q105",
+   "q106"
+  ]
  }
 ]
