@@ -296,7 +296,7 @@ tr.done td:first-child{text-decoration:line-through}
     <div class="bar">
       <label>Формат<select id="gf"><option value="topic">тест на тему</option><option value="midterm">мідтерм (§4)</option><option value="lab">опитування до лаби (§3)</option></select></label>
       <label class="grow">Тема або лаба<input id="gt" list="topics" placeholder="напр. my_vector, шаблони, карта пам'яті"></label>
-      <label>Рівень<select id="gl"><option value="1">1 · база</option><option value="2" selected>2 · стандарт</option><option value="3">3 · поглиблений</option></select></label>
+      <label>Рівень<select id="gl"><option value="1">1 · база</option><option value="2" selected>2 · стандарт</option><option value="3">3 · поглиблений</option><option value="4">4 · понад контрольну</option></select></label>
       <label>Питань<input id="gn" type="number" min="1" max="10" value="5" style="width:80px"></label>
       <button class="pri" data-act="gen">Згенерувати</button>
     </div>
@@ -317,7 +317,7 @@ tr.done td:first-child{text-decoration:line-through}
   <div class="bar">
     <label class="grow">Пошук<input id="fq" type="search" placeholder="текст, код, лекція…"></label>
     <label>Тема<select id="ft"></select></label>
-    <label>Рівень<select id="fl"><option value="">усі</option><option>1</option><option>2</option><option>3</option></select></label>
+    <label>Рівень<select id="fl"><option value="">усі</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
     <label>Статус<select id="fs"><option value="">усі</option><option value="verified">перевірені</option><option value="draft">чернетки</option></select></label>
     <button class="pri" data-w data-act="newq">+ Нове питання</button>
   </div>
@@ -1233,17 +1233,17 @@ const GT = window.CPP_TEMPLATES || {list:[], SEEDS:0, random:() => null};
 const vidsOf = t => (GT.videos && GT.videos[t]) || [];
 const tplFor = t => GT.list.filter(x => x.topic === t);
 // Складність: вибраний рівень спільний для всіх сторінок; якщо в темі такого немає, діє «усі».
-const LVL = {1:'база', 2:'стандарт', 3:'поглиблений'};
+const LVL = {1:'база', 2:'стандарт', 3:'поглиблений', 4:'понад контрольну'};
 const atLv = (x, l) => !l || String(x.level) === String(l);
 const bankAt = (t, l) => verified().filter(q => (!t || q.topic === t) && atLv(q, l));
 const tplAt = (t, l) => (t ? tplFor(t) : GT.list).filter(x => atLv(x, l));
 const cntAt = (t, l) => bankAt(t, l).length + tplAt(t, l).length;
 const lvFor = t => S.lvl && cntAt(t, S.lvl) ? S.lvl : '';
-const LVH = {'':'Завдання всіх рівнів, від простіших до складніших.', 1:'Факти й один крок міркування. Для початку теми.', 2:'Як у справжніх опитуваннях і мідтермі.', 3:'Кілька правил в одному питанні, більше «чому».'};
+const LVH = {'':'Завдання всіх рівнів, від простіших до складніших.', 1:'Факти й один крок міркування. Для початку теми.', 2:'Як у справжніх опитуваннях і мідтермі.', 3:'Кілька правил в одному питанні, більше «чому».', 4:'Граничні випадки стандарту й пастки, на яких помиляються й досвідчені.'};
 function lvCards(cur, ls, cnt, note) {
   return `<div class="lv" role="group" aria-label="Складність"><span>Складність</span><div class="lo">${ls.map(l => { const n = cnt && cnt(l); return `<button type="button" data-act="lvl" data-v="${l}" aria-pressed="${String(l) === cur}"${cnt && !n ? ' disabled' : ''}><b>${l ? l + ' · ' + LVL[l] : 'Усі рівні'}</b>${cnt ? `<small>${n ? 'завдань: ' + n : 'ще немає'}</small>` : ''}</button>`; }).join('')}</div><p class="lh">${note || LVH[cur]}</p></div>`;
 }
-const lvSeg = t => lvCards(lvFor(t), ['', 1, 2, 3], l => cntAt(t, l), S.lvl && !lvFor(t) ? `Завдань рівня ${S.lvl} тут ще немає, тому вибрано всі рівні.` : '');
+const lvSeg = t => lvCards(lvFor(t), ['', 1, 2, 3, 4], l => cntAt(t, l), S.lvl && !lvFor(t) ? `Завдань рівня ${S.lvl} тут ще немає, тому вибрано всі рівні.` : '');
 // Генератор тесту: тема + рівень + кількість. Один шаблон дає не більше трьох варіантів за раз.
 const maxAt = (t, l) => t ? bankAt(t, l).length + 3 * tplAt(t, l).length : allTopics().reduce((s, x) => s + (tplAt(x, l).length ? 3 : Math.min(3, bankAt(x, l).length)), 0);
 const cntOpts = (t, l) => { const m = Math.min(maxAt(t, l), 15); return [...new Set([3, 5, 8, 10, 15].filter(x => x < m).concat(m))]; };
@@ -1259,11 +1259,11 @@ function compose(t, l, n) {
   return list.sort((a, b) => lvOf(a) - lvOf(b));
 }
 function runTest(t, l, n) { startPractice(compose(t, l, n), (t || 'Мікс тем') + lvName(l), {topic:t, lvl:l, make:n}); }
-const plq = n => n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'питання' : 'питань';
+const plq = n => n % 10 > 0 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'питання' : 'питань';
 function mkBox(t, pick) {
   const l = lvFor(t), n = cntFor(t, l);
   const sel = pick ? `<label class="q" style="display:grid;gap:6px;justify-items:start">Тема<select data-mkt><option value="">Мікс: різні теми</option>${allTopics().filter(x => cntAt(x)).map(x => `<option${x === t ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : '';
-  return `<div class="sheet mk"><h3>${pick ? 'Скласти тест' : 'Скласти тест на тему'}</h3>${sel}${lvSeg(t)}${cntOpts(t, l).length < 2 ? '' : `<div class="ct"><span class="q">Скільки питань</span><span class="seg" role="group" aria-label="Скільки питань">${cntOpts(t, l).map(x => `<button type="button" data-act="mkn" data-v="${x}" aria-pressed="${x === n}">${x}</button>`).join('')}</span></div>`}<div><button class="pri" data-act="mk" data-t="${esc(t)}">Скласти й пройти: ${n} ${plq(n)}</button></div><p class="q">Щоразу новий набір: питання банку${tplAt(t, l).length ? ' і завдання з новими числами та іменами' : ' у випадковому порядку'}. Усе перевірено компілятором.</p></div>`;
+  return `<div class="sheet mk"><h3>${pick ? 'Скласти тест' : 'Скласти тест на тему'}</h3>${sel}${lvSeg(t)}${cntOpts(t, l).length < 2 ? '' : `<div class="ct"><span class="q">Скільки питань</span><span class="seg" role="group" aria-label="Скільки питань">${cntOpts(t, l).map(x => `<button type="button" data-act="mkn" data-v="${x}" aria-pressed="${x === n}">${x}</button>`).join('')}</span></div>`}<div><button class="pri" data-act="mk" data-t="${esc(t)}">Скласти й пройти: ${n} ${plq(n)}</button></div><p class="q">${tplAt(t, l).length ? 'Щоразу новий набір: питання банку і завдання з новими числами та іменами. ' : n < maxAt(t, l) ? 'Щоразу новий набір питань банку. ' : ''}Усе перевірено компілятором.</p></div>`;
 }
 function mixSet(l, n) { // по одному завданню з різних тем: згенероване, а якщо генератора немає — з банку
   const out = [], seen = new Set();
@@ -1363,15 +1363,15 @@ const MID = [['Фундаментальні типи та перетворенн
 const MIDT = 'Мідтерм: типові помилки';
 // Кандидати на місце в мідтермі: розгорнуті питання банку потрібного рівня, щонайменше вдвічі легші за бал місця.
 const midPool = ([t, w], l) => bankAt(t, l).filter(q => W(q) >= w / 2);
-const midLv = () => ['2', '3'].includes(S.lvl) ? S.lvl : '';
+const midLv = () => ['2', '3', '4'].includes(S.lvl) ? S.lvl : '';
 const midRandom = () => MID.map(m => Object.assign({}, shuf(midPool(m, midLv()))[0], {weight:m[1].toFixed(1)}));
 function renderMid() {
   const ts = S.tests.filter(t => t.format === 'midterm').sort((a, b) => String(a.title).localeCompare(String(b.title)));
-  const D = {'t-midterm2':'Базові й прикладні підпункти, як у справжньому варіанті.', 't-midterm3':'Ті самі теми, складніші сценарії: кілька правил в одному питанні.', 't-midterm':'Треба не лише відповісти, а й знайти помилку в чужій відповіді.'};
+  const D = {'t-midterm4':'Базові й прикладні підпункти, як у справжньому варіанті.', 't-midterm2':'Ті самі теми, складніші сценарії: кілька правил в одному питанні.', 't-midterm5':'Ще один набір складніших сценаріїв.', 't-midterm3':'Понад мідтерм: граничні випадки стандарту й пастки.', 't-midterm':'Треба не лише відповісти, а й знайти помилку в чужій відповіді.'};
   const row = t => `<div class="rw" style="border-bottom:1px solid var(--line);padding:12px 0"><span class="nm"><b>${esc(t.title)}</b><br><span style="font-size:14px;color:var(--mute)">${esc(D[t.id] || '')}</span></span><span class="acts"><button class="pri" data-act="tstart" data-id="${esc(t.id)}">Пройти</button><a class="btn" href="#test/${esc(t.id)}">Варіант і ключ</a></span></div>`;
   const cur = midLv();
   $('#midbox').innerHTML = !ts.length ? '<div class="empty">Завантажую варіанти…</div>' : `<div class="sheet list">${ts.map(row).join('')}</div>
-<div class="exam" style="margin-top:22px"><h3>Випадковий варіант</h3><p>Для кожного з 10 місць береться випадкове питання банку на цю тему. Бали — як у мідтермі, разом 15. Частина питань може збігатися з готовими варіантами.</p><div style="display:grid;gap:14px;justify-items:start">${lvCards(cur, ['', 2, 3], null, cur ? '' : 'Питання рівнів 2 і 3 упереміш, трапляється й рівень 1.')}<button class="pri" data-act="midrand">Скласти й пройти</button></div></div>
+<div class="exam" style="margin-top:22px"><h3>Випадковий варіант</h3><p>Для кожного з 10 місць береться випадкове питання банку на цю тему. Бали — як у мідтермі, разом 15. Частина питань може збігатися з готовими варіантами.</p><div style="display:grid;gap:14px;justify-items:start">${lvCards(cur, ['', 2, 3, 4], null, cur ? '' : 'Питання різних рівнів упереміш.')}<button class="pri" data-act="midrand">Скласти й пройти</button></div></div>
 <h3 style="margin:28px 0 10px">Що в якому питанні</h3><div class="md" style="overflow-x:auto"><table><thead><tr><th>№</th><th>Тема</th><th>Бали</th></tr></thead><tbody>${MID.map(([t, w], i) => `<tr><td>${i + 1}</td><td><a href="${esc(topicHref(t))}">${esc(t)}</a></td><td>−${2 * w}…+${w}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function renderShelf() {
@@ -1467,8 +1467,8 @@ function renderPractice() {
   const lbl = (m, q) => m === 'skip' ? 'пропуск' : m === 'part' ? '0 · без пояснення' : (pts(m, q, P.scale) > 0 ? '+' : pts(m, q, P.scale) < 0 ? '−' : '') + Math.abs(pts(m, q, P.scale)).toFixed(2);
   const side = `<aside class="panel"><span style="font-size:14px;color:var(--mute)">${esc(P.title || 'Ваш рахунок')}</span><div class="score">${sum > 0 ? '+' : sum < 0 ? '−' : ''}${Math.abs(sum).toFixed(2)}</div><span style="font-size:14px;color:var(--mute)">з +${max.toFixed(2)} · питання ${Math.min(P.i + 1, P.list.length)} з ${P.list.length} · ${P.scale === 'mid' ? 'помилка −2×бал' : 'все або нічого'}</span>${P.marks.map((m, i) => `<div style="font-size:14px;display:flex;justify-content:space-between;gap:8px"><span>№${i + 1} ${esc(P.list[i].topic)}</span><span style="white-space:nowrap;color:${m === 'ok' ? 'var(--ok)' : m === 'bad' ? 'var(--red)' : 'var(--mute)'}">${P.sc[i] != null ? (P.sc[i] > 0 ? '+' : P.sc[i] < 0 ? '−' : '') + Math.abs(P.sc[i]).toFixed(2) : lbl(m, P.list[i])}</span></div>`).join('')}</aside>`;
   if (done) {
-    const to = P.lvl && P.topic != null && (pct >= 80 ? +P.lvl + 1 : pct < 40 ? P.lvl - 1 : 0), step = to >= 1 && to <= 3 && cntAt(P.topic, to) ? to : 0;
-    const advice = pct >= 80 ? (+P.lvl === 3 ? 'Понад 80 % на найвищому рівні. Візьміть іншу тему або мікс.' : 'Понад 80 %: варто спробувати рівень вище.') : pct < 40 ? 'Менше 40 %: перечитайте теорію за посиланнями в ключах і пройдіть рівень нижче.' : 'Добрий результат. Перегляньте питання з помилками у «Моїх помилках».';
+    const to = P.lvl && P.topic != null && (pct >= 80 ? +P.lvl + 1 : pct < 40 ? P.lvl - 1 : 0), step = to >= 1 && to <= 4 && cntAt(P.topic, to) ? to : 0;
+    const advice = pct >= 80 ? (+P.lvl === 4 ? 'Понад 80 % на найвищому рівні. Візьміть іншу тему або мікс.' : 'Понад 80 %: варто спробувати рівень вище.') : pct < 40 ? 'Менше 40 %: перечитайте теорію за посиланнями в ключах і пройдіть рівень нижче.' : 'Добрий результат. Перегляньте питання з помилками у «Моїх помилках».';
     const fresh = P.list.some(q => q.gen);
     box.innerHTML = `<div class="pr"><article class="sheet"><h3>Готово: ${pct} % від максимуму</h3><p>${esc(advice)}</p><div class="acts"><button class="pri" data-act="pagain">${P.make ? 'Скласти новий тест' : fresh ? 'Ще раз з новими числами' : 'Ще раз'}</button>${step ? `<button data-act="plevel" data-v="${step}" data-t="${esc(P.topic)}">Перейти на рівень ${step} · ${LVL[step]}</button>` : ''}<a class="btn" href="#mine">Мої помилки</a></div></article>${side}</div>`;
     return;
@@ -1583,9 +1583,9 @@ function render() {
 }
 
 const FORMS = {
-  questions: [['topic','Тема','text','topics'],['lecture','Лекція (номер або назва)','text'],['level','Рівень','select',[[1,'1 · база'],[2,'2 · стандарт'],[3,'3 · поглиблений']]],['kind','Тип підпункту','text','kinds'],['root','Типова помилка (§9)','root'],['weight','Вага, бала','text'],['prompt','Умова: Markdown, код у ```cpp … ```','area',9],['answer','Відповідь (коротко)','area',2],['explain','Пояснення: чому, типова помилка, мінімальний приклад','area',7],['sources','Джерела: лекція, cppreference','area',2],['status','Статус','select',[['draft','Чернетка'],['verified','Перевірено компілятором']]],['verifiedWith','Чим перевірено: компілятори, прапорці, дата','text']],
+  questions: [['topic','Тема','text','topics'],['lecture','Лекція (номер або назва)','text'],['level','Рівень','select',[[1,'1 · база'],[2,'2 · стандарт'],[3,'3 · поглиблений'],[4,'4 · понад контрольну']]],['kind','Тип підпункту','text','kinds'],['root','Типова помилка (§9)','root'],['weight','Вага, бала','text'],['prompt','Умова: Markdown, код у ```cpp … ```','area',9],['answer','Відповідь (коротко)','area',2],['explain','Пояснення: чому, типова помилка, мінімальний приклад','area',7],['sources','Джерела: лекція, cppreference','area',2],['status','Статус','select',[['draft','Чернетка'],['verified','Перевірено компілятором']]],['verifiedWith','Чим перевірено: компілятори, прапорці, дата','text']],
   spec: [['order','Порядок','number'],['title','Заголовок','text'],['body','Текст (Markdown)','area',24]],
-  tests: [['title','Назва','text'],['format','Формат','select',[['topic','Тест на тему'],['midterm','Мідтерм'],['exam','Іспит'],['lab','Опитування до лаби']]],['topic','Тема','text','topics'],['level','Рівень','select',[[1,'1'],[2,'2'],[3,'3']]],['status','Статус','select',[['draft','Чернетка'],['verified','Ключ перевірено компілятором']]],['variant','Варіант без відповідей (Markdown)','area',14],['key','Ключ (Markdown, формат §8)','area',14]],
+  tests: [['title','Назва','text'],['format','Формат','select',[['topic','Тест на тему'],['midterm','Мідтерм'],['exam','Іспит'],['lab','Опитування до лаби']]],['topic','Тема','text','topics'],['level','Рівень','select',[[1,'1'],[2,'2'],[3,'3'],[4,'4']]],['status','Статус','select',[['draft','Чернетка'],['verified','Ключ перевірено компілятором']]],['variant','Варіант без відповідей (Markdown)','area',14],['key','Ключ (Markdown, формат §8)','area',14]],
   todo: [['what','Що додати','text'],['topic','Тема','text','topics'],['kind','Тип','select',TODO_KINDS.map(k => [k, k])],['priority','Пріоритет','select',PRIO],['status','Статус','select',TSTAT],['note','Подробиці (необов\'язково)','area',4]],
   note: [['title','Що я плутаю','text'],['topic','Тема','text','topics'],['idea','Як правильно','area',3],['source','Звідки (необов\'язково): тест, лаба, мідтерм','text']]
 };
