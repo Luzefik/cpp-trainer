@@ -706,5 +706,43 @@
    "q105",
    "q106"
   ]
+ },
+ {
+  "id": "t-lab3v5",
+  "format": "lab",
+  "level": 2,
+  "topic": "my_optional (лаби 3–4)",
+  "title": "Практична 3: my_optional — тренувальний варіант 5",
+  "qids": [
+   "q110",
+   "q111",
+   "q112",
+   "q113",
+   "q114",
+   "q115",
+   "q116",
+   "q117"
+  ],
+  "status": "verified",
+  "createdAt": "2026-12-20T10:00:00.000Z"
+ },
+ {
+  "id": "t-lab4v5",
+  "format": "lab",
+  "level": 2,
+  "topic": "my_vector (лаба 4)",
+  "title": "Практична 4: my_vector — тренувальний варіант 5",
+  "qids": [
+   "q118",
+   "q119",
+   "q120",
+   "q121",
+   "q122",
+   "q123",
+   "q124",
+   "q125"
+  ],
+  "status": "verified",
+  "createdAt": "2026-12-20T10:00:00.000Z"
  }
 ]

@@ -7757,3 +7757,815 @@ err|std::unique_ptr<int> u(new int(1));\nint x = u[0];
 **Типова помилка:** вважати (II) коректним, «бо shared_ptr сам знає, що звільняти»; вважати, що після `reset()` `p` стає `nullptr`.
 --- sources
 [Лекція 05, «Вираз new та оператор new»], [Лекція 31, «std::unique_ptr»], [Лекція 31, «std::shared_ptr»], https://en.cppreference.com/w/cpp/memory/shared_ptr/make_shared, https://en.cppreference.com/w/cpp/memory/unique_ptr
+
+=== q110
+topic: my_optional (лаби 3–4)
+lecture: лаба 3
+level: 2
+kind: Опитування лаби 3 · №1 спосіб зберігання
+root: 28
+weight: 0.5
+--- code
+#include <iostream>
+#include <memory>
+#include <new>
+struct T {
+    explicit T(int v) : v(v) {}
+    int v;
+};
+template <typename U>
+struct Opt3 {
+    union { U value; };
+    bool has = false;
+    Opt3() {}
+    ~Opt3() { if (has) std::destroy_at(&value); }
+};
+int main() {
+    Opt3<T> o;
+    std::cout << o.has << '\n';
+}
+--- expect
+0
+--- cases
+err|struct Opt1 { T value; bool has = false; };\nOpt1 o;
+ok|struct Opt2 { alignas(T) unsigned char buf[sizeof(T)]; bool has = false; };\nOpt2 o;
+ok|Opt3<T> o;
+--- prompt
+Тип `T` має лише конструктор `T(int)`. Обгортка `my_optional<T>` не повинна виділяти пам'ять динамічно.
+
+**А.** Який із незалежних варіантів полів дозволяє створити **порожню** обгортку? Може бути кілька.
+1. `T value; bool has = false;`
+2. `std::unique_ptr<T> p;`
+3. `alignas(T) unsigned char buf[sizeof(T)]; bool has = false;`
+4. `union { T value; }; bool has = false;` (з власними конструктором і деструктором обгортки)
+
+**Б.** Чому не підходять інші? Коротко, по одному реченню на кожен.
+--- answer
+А: 3 і 4. Б: 1 — член T value треба сконструювати разом з обгорткою, а конструктора T() немає (і порожнього стану не буде); 2 — вимагає динамічного виділення (new T), що заборонено умовою.
+--- explain
+**Чому.** Порожня обгортка — це місце під `T` без живого `T`. Сирий буфер з `alignas(T)` і анонімне об'єднання (`union`) дають саме це: пам'ять є, об'єкта немає, поки його не створять через placement new (для `union` — явно). Поле `T value;` створюється разом з обгорткою, тож або потрібен `T()`, або обгортка ніколи не порожня.
+
+**Перевірено:** `struct { T value; }` без ініціалізатора не компілюється; варіанти з буфером і з `union` компілюються (GCC і Clang).
+
+**Типова помилка:** назвати лише варіант 3 і забути про `union`; або пояснити варіант 2 лише «повільно», а не «заборонено умовою».
+--- sources
+[Лекція 05, «Вираз new та оператор new»], https://en.cppreference.com/w/cpp/language/union, https://en.cppreference.com/w/cpp/language/new#Placement_new
+
+=== q111
+topic: my_optional (лаби 3–4)
+lecture: лаба 3
+level: 2
+kind: Опитування лаби 3 · №2 копіювальний конструктор
+root: 28
+weight: 0.5
+--- show
+my_optional(const my_optional& o) {
+    if (________) {
+        new (storage_) T(________);
+        engaged_ = true;
+    }
+}
+--- code
+#include <iostream>
+#include <memory>
+#include <new>
+template <typename T>
+class my_optional {
+    alignas(T) std::byte storage_[sizeof(T)];
+    bool engaged_ = false;
+    T* ptr() { return std::launder(reinterpret_cast<T*>(storage_)); }
+    const T* ptr() const { return std::launder(reinterpret_cast<const T*>(storage_)); }
+public:
+    my_optional() = default;
+    explicit my_optional(const T& v) { new (storage_) T(v); engaged_ = true; }
+    my_optional(const my_optional& o) {
+        if (o.engaged_) {
+            new (storage_) T(*o.ptr());
+            engaged_ = true;
+        }
+    }
+    ~my_optional() { if (engaged_) std::destroy_at(ptr()); }
+    bool has_value() const { return engaged_; }
+};
+struct W {
+    W() = default;
+    W(const W&) { std::cout << 'c'; }
+    ~W() { std::cout << 'd'; }
+};
+int main() {
+    {
+        my_optional<W> a;
+        my_optional<W> b = a;
+        std::cout << b.has_value() << ' ';
+    }
+    {
+        W w;
+        my_optional<W> c(w);
+        my_optional<W> d = c;
+        std::cout << d.has_value() << ' ';
+    }
+    std::cout << '\n';
+}
+--- expect
+0 cc1 ddd
+--- prompt
+Поля: `alignas(T) std::byte storage_[sizeof(T)]; bool engaged_ = false; T* ptr();`. Конструктор за замовчуванням створює порожню обгортку.
+
+{{CODE}}
+
+**А.** Допишіть два пропуски.
+**Б.** Чому в копіювальному конструкторі не можна написати `*ptr() = *o.ptr();` замість placement new?
+--- answer
+А: o.engaged_; *o.ptr(). Б: у новій обгортці в storage_ ще немає живого T, а присвоєння (operator=) викликається лише для вже існуючого об'єкта — присвоїти «в нікуди» означає невизначену поведінку.
+--- explain
+**Чому.** Конструктор обгортки створює новий об'єкт: якщо джерело порожнє — нічого не робимо, інакше створюємо `T` копіювальним конструктором прямо в буфері. Присвоєння `T::operator=` очікує живий лівий операнд, а тут лише сирі байти.
+
+**Перевірено:** копія порожньої обгортки — порожня (жодного виклику `W`); копія непорожньої викликає копіювальний конструктор `W` один раз; кожен живий `W` знищено рівно раз — вивід `0 cc1 ddd` (GCC і Clang, ASan/UBSan).
+
+**Типова помилка:** у першому пропуску написати `engaged_` (свій прапорець, а не джерела) — у новому об'єкті він завжди `false`.
+--- sources
+[Лекція 05, «Вираз new та оператор new»], [Лекція 13, «Неявно створювані методи класів»], https://en.cppreference.com/w/cpp/language/copy_constructor
+
+=== q112
+topic: my_optional (лаби 3–4)
+lecture: лаба 3
+level: 3
+kind: Опитування лаби 3 · №3 emplace і виключення
+root: 2
+weight: 1.0
+--- show
+void emplace(int x) {
+    new (storage_) T(x);   // (1)
+    reset();               // (2)
+    engaged_ = true;       // (3)
+}
+--- code
+#include <iostream>
+#include <memory>
+#include <new>
+#include <stdexcept>
+template <typename T>
+class my_optional {
+    alignas(T) std::byte storage_[sizeof(T)];
+    bool engaged_ = false;
+    T* ptr() { return std::launder(reinterpret_cast<T*>(storage_)); }
+public:
+    void reset() noexcept { if (engaged_) { std::destroy_at(ptr()); engaged_ = false; } }
+    void emplace(int x) {
+        reset();
+        new (storage_) T(x);
+        engaged_ = true;
+    }
+    bool has_value() const { return engaged_; }
+    ~my_optional() { reset(); }
+};
+struct T {
+    int v;
+    explicit T(int x) : v(x) {
+        if (x < 0) throw std::runtime_error("neg");
+        std::cout << '+' << v;
+    }
+    ~T() { std::cout << '-' << v; }
+};
+int main() {
+    my_optional<T> o;
+    o.emplace(1);
+    o.emplace(2);
+    try { o.emplace(-1); } catch (const std::exception&) { std::cout << '!'; }
+    std::cout << o.has_value() << '\n';
+}
+--- expect
++1-1+2-2!0
+--- prompt
+Перед викликом `emplace()` обгортка містить значення. Конструктор `T(int)` може кинути виключення; `reset()` не кидає і знищує живий `T`, якщо він є. Розгляньте запропоновану реалізацію:
+
+{{CODE}}
+
+**А.** Що станеться з попереднім `T`? Чи викличеться його деструктор?
+**Б.** Який `T` знищить крок (2)?
+**В.** Якщо конструктор у (1) кине виключення, який стан прапорця й буфера? Чи безпечна обгортка?
+**Г.** Запропонуйте правильний порядок кроків і поясніть, чому після виключення обгортка в ньому коректна.
+--- answer
+А: його деструктор не викличеться ніколи: крок (1) будує новий T поверх живого — старий просто перезаписано (витік ресурсів старого). Б: щойно створений новий T — після emplace обгортка «містить» знищений об'єкт, а engaged_ = true. В: engaged_ лишається true, а в буфері немає коректного живого T — небезпечно: деструктор обгортки знищить те, чого немає. Г: reset(); new (storage_) T(x); engaged_ = true; — якщо конструктор кине, старий T уже коректно знищено, engaged_ = false, обгортка просто порожня (базова гарантія).
+--- explain
+**Чому.** Інваріант обгортки: `engaged_ == true` ⇔ у буфері живий `T`. Кожен крок має зберігати його навіть при виключенні: спершу знищити старе й скинути прапорець, потім будувати нове, і лише після успіху ставити `true`.
+
+**Перевірено:** правильна реалізація: `+1-1+2-2!0` — кожен `T` знищено рівно раз, після невдалого `emplace(-1)` обгортка порожня (GCC і Clang, ASan/UBSan). Неправильну реалізацію не запускали: читання й знищення в ній — невизначена поведінка.
+
+**Типова помилка:** вважати, що placement new поверх живого об'єкта «сам знищить» старий.
+--- sources
+[Лекція 18, «Використання виключень»], https://en.cppreference.com/w/cpp/utility/optional/emplace, https://en.cppreference.com/w/cpp/memory/destroy_at
+
+=== q113
+topic: my_optional (лаби 3–4)
+lecture: лаба 3
+level: 3
+kind: Опитування лаби 3 · №4 переміщувальне присвоєння
+root: 3
+weight: 1.0
+--- code
+#include <iostream>
+#include <optional>
+#include <utility>
+struct W {
+    W() = default;
+    W(const W&) { std::cout << "cc "; }
+    W(W&&) noexcept { std::cout << "mc "; }
+    W& operator=(const W&) { std::cout << "ca "; return *this; }
+    W& operator=(W&&) noexcept { std::cout << "ma "; return *this; }
+    ~W() { std::cout << "d "; }
+};
+int main() {
+    std::optional<W> e1, e2, f1{std::in_place}, f2{std::in_place};
+    std::cout << "| ";
+    e1 = std::move(e2);
+    std::cout << "| ";
+    e1 = std::move(f1);
+    std::cout << "| ";
+    f2 = std::move(e2);
+    std::cout << "| ";
+    e1 = std::move(f1);
+    std::cout << "| " << f1.has_value() << " |";
+}
+--- expect
+| | mc | d | ma | 1 |d d 
+--- prompt
+Для `dst = std::move(src)` двох `my_optional<T>` діє семантика `std::optional`; `T` має переміщувальні конструктор і присвоєння.
+
+**А.** Впишіть дію над `T` у `dst` (або «без дій»), не описуючи змін прапорця.
+
+| `dst` до присвоєння | `src` | Дія над `T` у `dst` |
+|---|---|---|
+| порожнє | порожнє |  |
+| порожнє | зі значенням |  |
+| зі значенням | порожнє |  |
+| зі значенням | зі значенням |  |
+
+**Б.** Чи стає `src` порожнім після `dst = std::move(src)`? Коротко чому.
+**В.** Чим відрізняється рядок «зі значенням / зі значенням» від копіювального присвоєння?
+--- answer
+А: без дій; переміщувальне конструювання T (у dst ще немає об'єкта); деструкція T у dst; переміщувальне присвоєння T (обидва об'єкти живі). Б: ні: src і далі has_value() == true, у ньому лежить переміщений T у дійсному, але невизначеному стані; std::move лише дозволяє перемістити, нічого не очищає. В: лише тим, що викликається operator=(T&&) замість operator=(const T&); дія та сама — присвоєння живому об'єкту, не конструювання.
+--- explain
+**Чому.** Вибір дії залежить від того, чи є живий `T` у кожній обгортці: немає ліворуч — треба **створити** (конструктор), є з обох боків — **присвоїти**, є лише ліворуч — **знищити**. Переміщення — це ті самі чотири випадки, лише з `&&`-версіями методів `T`.
+
+**Перевірено:** на `std::optional<W>`: `|` порожнє ← порожнє — нічого; порожнє ← повне — `mc`; повне ← порожнє — `d`; повне ← повне — `ma`; після переміщення `f1.has_value()` = 1 (GCC і Clang).
+
+**Типова помилка:** для «зі значенням / зі значенням» написати «переміщення/копіювання» без уточнення, що це **присвоєння**; вважати джерело порожнім після `std::move`.
+--- sources
+[Лекція 29, «std::move()»], [Лекція 29, «Неявно генеровані методи і переміщення»], https://en.cppreference.com/w/cpp/utility/optional/operator%3D
+
+=== q114
+topic: my_optional (лаби 3–4)
+lecture: лаба 3
+level: 2
+kind: Опитування лаби 3 · №5 доступ і обчислення в ?:
+root: 9
+weight: 0.5
+--- code
+#include <iostream>
+#include <optional>
+#include <type_traits>
+int main() {
+    int calls = 0;
+    auto f = [&calls] { ++calls; return 9; };
+    std::optional<int> o;
+    int r1 = o ? *o : f();
+    int r2 = o.value_or(f());
+    std::optional<int> p{4};
+    int r3 = p ? *p : f();
+    int r4 = p.value_or(f());
+    const std::optional<int> c{1};
+    static_assert(std::is_same_v<decltype(c.operator->()), const int*>);
+    static_assert(std::is_same_v<decltype(*c), const int&>);
+    std::cout << r1 << r2 << r3 << r4 << ' ' << calls << '\n';
+}
+--- expect
+9944 3
+--- prompt
+Дано `int calls = 0; auto f = [&calls] { ++calls; return 9; };`, порожній `my_optional<int> o;` і `my_optional<int> p` зі значенням 4. Семантика — як у `std::optional`.
+
+**А.** Вкажіть типи результату const-перевантажень: `operator->() const` і `operator*() const&`.
+**Б.** Обчисліть `r1 = o ? *o : f();`, `r2 = o.value_or(f());`, `r3 = p ? *p : f();`, `r4 = p.value_or(f());`. Чи обчислюється `*o` у `r1`? Скільки разів разом викликано `f`?
+--- answer
+А: const T* і const T&. Б: r1 = 9, r2 = 9, r3 = 4, r4 = 4. *o не обчислюється: ?: обчислює рівно одну гілку. f викликано 3 рази: у r1 (гілка «ні»), у r2 і r4 — бо аргумент value_or обчислюється до виклику завжди; у r3 — ні.
+--- explain
+**Чому.** Умовний оператор обчислює умову, потім **лише одну** з гілок — тому `o ? *o : …` безпечний для порожньої обгортки. А аргументи функції обчислюються до входу в неї, тож `value_or(f())` викликає `f` навіть тоді, коли значення є.
+
+**Перевірено:** вивід `9944 3`; `static_assert` на типи `const int*` і `const int&` проходять (GCC і Clang).
+
+**Типова помилка:** вважати, що `*o` у `?:` обчислюється («а отже UB»), або що `value_or` викликає `f` лише за потреби.
+--- sources
+[Лекція 31, «Доступ до збереженого значення – 2»], https://en.cppreference.com/w/cpp/language/operator_other#Conditional_operator, https://en.cppreference.com/w/cpp/utility/optional/value_or
+
+=== q115
+topic: my_optional (лаби 3–4)
+lecture: лаба 3
+level: 2
+kind: Опитування лаби 3 · №6 swap і нетривіальні T
+root: 16
+weight: 0.5
+--- code
+#include <iostream>
+#include <optional>
+#include <string>
+int main() {
+    std::optional<std::string> a{"long enough string to live on the heap"};
+    std::optional<std::string> b;
+    a.swap(b);
+    std::cout << a.has_value() << b.has_value() << ' ' << b->size() << ' ';
+    std::optional<std::string> c{"x"}, d{"yz"};
+    c.swap(d);
+    std::cout << *c << *d << '\n';
+}
+--- expect
+01 38 yzx
+--- prompt
+`my_optional<std::string> a` містить рядок, `b` порожній; далі `a.swap(b);`. Окремо `c` містить `"x"`, `d` — `"yz"`, далі `c.swap(d);`.
+
+**А.** Які стани матимуть `a`, `b`, `c`, `d`? Опишіть, які операції над `std::string` знадобляться в кожному з двох випадків.
+**Б.** Чи можна реалізувати `swap` для довільного `T` обміном байтів буферів через `memcpy`? Наведіть конкретну причину на прикладі `std::string`.
+--- answer
+А: a — порожній, b — з рядком; c = "yz", d = "x". Перший випадок: переміщувальне конструювання рядка в буфер b і деструкція рядка в a; другий: обмін двох живих рядків (std::swap / переміщувальне присвоєння). Б: ні: memcpy копіює байти, а не об'єкт. Нетривіальний T може зберігати вказівник на власний буфер (std::string у режимі SSO вказує сам на себе) або бути зареєстрованим деінде; після копіювання байтів вказівник лишиться на старе місце. Для таких T час життя починається конструктором, а не копією байтів.
+--- explain
+**Чому.** Обмін обгорток — ті самі чотири випадки, що й у присвоєнні: обидві порожні — нічого; одна порожня — перемістити об'єкт і знищити джерело; обидві повні — обміняти значення. `memcpy` дозволений лише для тривіально копійованих типів.
+
+**Перевірено:** вивід `01 38 yzx` (GCC і Clang, ASan).
+
+**Типова помилка:** відповідь «лише для POD» без причини — потрібно назвати, що ламається: внутрішні вказівники, час життя, конструктори.
+--- sources
+[Лекція 31, «vocabulary types»], https://en.cppreference.com/w/cpp/utility/optional/swap, https://en.cppreference.com/w/cpp/types/is_trivially_copyable
+
+=== q116
+topic: my_optional (лаби 3–4)
+lecture: лаба 3
+level: 2
+kind: Опитування лаби 3 · №7 порівняння й and_then
+root: 10
+weight: 0.5
+std: c++23
+--- code
+#include <iostream>
+#include <optional>
+int main() {
+    std::optional<int> c{4}, d, e;
+    int calls = 0;
+    auto f = [&calls](int n) { ++calls; return std::optional<int>(n + 3); };
+    std::optional<int> x;
+    auto y = x.and_then(f);
+    std::optional<int> z{2};
+    auto w = z.and_then(f).and_then(f);
+    std::cout << (c == d) << (d == e) << (c != std::nullopt) << ' ' << calls << y.has_value() << *w << '\n';
+}
+--- expect
+011 208
+--- prompt
+Порівняння й `and_then` — як у `std::optional`. `c` містить 4, `d` і `e` порожні. `auto f = [&calls](int n) { ++calls; return my_optional<int>(n + 3); };`
+
+**А.** Обчисліть `c == d`, `d == e`, `c != std::nullopt`. Для `d == e` обґрунтуйте одним реченням.
+**Б.** `x` порожній, `z` містить 2. Скільки разів викликано `f` у `auto y = x.and_then(f);` і `auto w = z.and_then(f).and_then(f);` разом? Що міститимуть `y` і `w`?
+--- answer
+А: false, true, true. Порожні обгортки рівні: рівність — це «обидві порожні або обидві мають рівні значення». Б: 2 рази (лише для z: 2 → 5 → 8); y — порожній, w — 8.
+--- explain
+**Чому.** Дві обгортки рівні, якщо стан однаковий **і** (для повних) значення рівні. `and_then` викликає `f` рівно раз за наявного значення й повертає результат `f`; на порожній — не викликає, повертає порожню.
+
+**Перевірено:** вивід `011 208` (GCC і Clang, `-std=c++23`).
+
+**Типова помилка:** обґрунтувати рівність повних обгорток лише тим, що «обидві мають значення» — потрібно, щоб збігалися ще й значення.
+--- sources
+[Лекція 31, «Порівняння»], [Лекція 31, «C++23»], https://en.cppreference.com/w/cpp/utility/optional/and_then
+
+=== q117
+topic: my_optional (лаби 3–4)
+lecture: лаба 3
+level: 2
+kind: Опитування лаби 3 · №8 розмір і пам'ять буфера
+root: 18
+weight: 0.5
+--- code
+#include <cstddef>
+#include <iostream>
+#include <memory>
+#include <new>
+#include <string>
+template <typename T>
+struct my_optional {
+    alignas(T) std::byte storage_[sizeof(T)];
+    bool engaged_ = false;
+};
+int main() {
+    alignas(std::string) std::byte buf[sizeof(std::string)];
+    auto* s = new (buf) std::string("first, a long string past SSO");
+    std::destroy_at(s);
+    s = new (buf) std::string("second");
+    std::cout << sizeof(my_optional<char>) << ' ' << sizeof(my_optional<double>) << ' ' << *s << '\n';
+    std::destroy_at(s);
+}
+--- expect
+2 16 second
+--- prompt
+Платформа: x86-64 Linux. Поля: `alignas(T) std::byte storage_[sizeof(T)]; bool engaged_;`.
+
+**А.** Чому дорівнюють `sizeof(my_optional<char>)` і `sizeof(my_optional<double>)`? Звідки різниця з `sizeof(T) + 1`?
+**Б.** Після `std::destroy_at(p)` для `T` у буфері: чи звільнено пам'ять буфера? Чи можна одразу створити в тому самому буфері новий `T`?
+--- answer
+А: 2 і 16: розмір класу округлюється до його вирівнювання — для char це 1 (1 + 1 = 2), для double — 8 (8 + 1 → 16). Б: ні, пам'ять — частина самої обгортки, destroy_at лише викликає деструктор; так, у тому самому буфері можна створити новий T через placement new.
+--- explain
+**Чому.** `sizeof` класу кратний його `alignof`, щоб елементи масиву таких класів були вирівняні. Тому «+1 байт на прапорець» перетворюється на «+alignof(T)».
+
+`std::destroy_at` завершує час життя об'єкта; пам'ять звільняє власник пам'яті — тут сама обгортка, коли її знищать.
+
+**Перевірено:** вивід `2 16 second`: після `destroy_at` у тому самому буфері створено новий рядок (GCC і Clang, ASan без витоків).
+
+**Типова помилка:** вважати `sizeof(T) + 1` обов'язковим, або що `destroy_at` «звільняє» буфер.
+--- sources
+[Лекція 05, «Вираз new та оператор new»], https://en.cppreference.com/w/cpp/language/object#Alignment, https://en.cppreference.com/w/cpp/memory/destroy_at
+
+=== q118
+topic: my_vector (лаба 4)
+lecture: лаба 4
+level: 2
+kind: Опитування лаби 4 · №1 інваріанти й сире сховище
+root: 28
+weight: 0.5
+--- code
+#include <iostream>
+#include <memory>
+#include <new>
+struct T {
+    explicit T(int v) : v(v) { ++alive; }
+    ~T() { --alive; }
+    int v;
+    static inline int alive = 0;
+};
+int main() {
+    std::allocator<T> a;
+    T* data = a.allocate(8);
+    std::size_t size = 0;
+    for (int i = 0; i < 3; ++i) std::construct_at(data + size++, i);
+    std::cout << size << ' ' << T::alive << ' ';
+    std::destroy(data, data + size);
+    a.deallocate(data, 8);
+    std::cout << T::alive << '\n';
+}
+--- expect
+3 3 0
+--- cases
+err|T* p = new T[8];
+--- prompt
+Поля `my_vector<T>`: `T* data_; std::size_t size_, capacity_;`. Тип `T` має лише конструктор `T(int)`. Зараз `size_ = 3; capacity_ = 8;`.
+
+**А.** Скільки живих об'єктів `T` має бути в сховищі? Що лежить у позиціях `[size_, capacity_)`?
+**Б.** Чому сховище не можна виділити як `new T[capacity_]`? Чим його виділяють і як створюють елементи?
+--- answer
+А: 3 живі T; у [3, 8) — сира пам'ять без об'єктів. Б: new T[8] конструює всі 8 об'єктів через T(), а його немає (і навіть якби був — це зайві об'єкти, які size_ не враховує). Пам'ять виділяють без конструювання (std::allocator<T>::allocate або ::operator new), а елементи створюють по одному через placement new / std::construct_at.
+--- explain
+**Чому.** Інваріант вектора: рівно `size_` живих об'єктів на початку буфера, решта до `capacity_` — сира пам'ять. Тому виділення пам'яті й створення об'єктів розділено: `allocate` / `construct_at` / `destroy` / `deallocate`.
+
+**Перевірено:** після створення трьох елементів у буфері на 8 живих рівно 3, після `destroy` — 0; `new T[8]` без `T()` не компілюється (GCC і Clang, ASan).
+
+**Типова помилка:** відповісти лише «буде помилка конструктора» без того, чим замінити, або вважати, що в `[size_, capacity_)` лежать «порожні» `T`.
+--- sources
+[Лекція 05, «Вираз new та оператор new»], [Лекція 21, «capacity — 1»], https://en.cppreference.com/w/cpp/memory/allocator, https://en.cppreference.com/w/cpp/memory/construct_at
+
+=== q119
+topic: my_vector (лаба 4)
+lecture: лаба 4
+level: 2
+kind: Опитування лаби 4 · №2 розмір, resize, знищення
+root: 19
+weight: 0.5
+--- show
+std::vector<T> v;
+v.reserve(10);
+v.emplace_back(1);
+v.emplace_back(2);
+v.emplace_back(3);
+v.resize(6);      // T() для нових
+v.pop_back();
+v.pop_back();
+v.resize(2);
+v.clear();
+--- code
+#include <iostream>
+#include <vector>
+struct T {
+    T() : v(0) {}
+    explicit T(int x) : v(x) {}
+    T(const T& o) : v(o.v) {}
+    ~T() { ++dtors; }
+    int v;
+    static inline int dtors = 0;
+};
+int main() {
+    std::vector<T> v;
+    v.reserve(10);
+    v.emplace_back(1);
+    v.emplace_back(2);
+    v.emplace_back(3);
+    v.resize(6);
+    v.pop_back();
+    v.pop_back();
+    std::size_t s1 = v.size();
+    v.resize(2);
+    std::size_t s2 = v.size();
+    v.clear();
+    std::cout << s1 << ' ' << s2 << ' ' << v.size() << ' ' << T::dtors << ' ' << (v.capacity() >= 10) << '\n';
+}
+--- expect
+4 2 0 6 1
+--- prompt
+Тип `T` має `T()` і `T(int)`; операції йдуть без виключень і без реалокацій після `reserve`.
+
+{{CODE}}
+
+**А.** Чому дорівнює `size()` після двох `pop_back()`, після `resize(2)` і після `clear()`?
+**Б.** Скільки об'єктів `T` знищено всіма цими викликами разом? Чи змінює `clear()` місткість?
+--- answer
+А: 4, 2, 0 (resize(6) збільшує розмір з 3 до 6, створюючи три T()). Б: 6: два pop_back + два в resize(2) + два в clear — кожен живий об'єкт знищено рівно раз. clear() не звільняє резерв: capacity лишається ≥ 10.
+--- explain
+**Чому.** `resize(n)` встановлює розмір рівно `n`: більший — добудовує елементи, менший — знищує зайві з кінця. `pop_back` знищує один останній елемент, `clear` — усі. Місткість змінюють лише `reserve`, реалокація і `shrink_to_fit`.
+
+**Перевірено:** вивід `4 2 0 6 1` (GCC і Clang).
+
+**Типова помилка:** вважати, що `resize(6)` після трьох елементів дає 5 чи «додає 6 штук»; рахувати лише знищення в `clear`.
+--- sources
+[Лекція 21, «capacity — 1»], https://en.cppreference.com/w/cpp/container/vector/resize, https://en.cppreference.com/w/cpp/container/vector/clear
+
+=== q120
+topic: my_vector (лаба 4)
+lecture: лаба 4
+level: 3
+kind: Опитування лаби 4 · №3 реалокація й відкат
+root: 2
+weight: 1.0
+--- code
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+struct T {
+    int v;
+    explicit T(int x) : v(x) {}
+    T(const T& o) : v(o.v) {
+        if (++copies == 4) throw std::runtime_error("copy");
+        ++alive_copies;
+    }
+    ~T() { if (in_new) --alive_copies; }
+    static inline int copies = 0, alive_copies = 0;
+    static inline bool in_new = false;
+};
+int main() {
+    std::vector<T> v;
+    v.reserve(5);
+    for (int i = 0; i < 5; ++i) v.emplace_back(i);
+    T::in_new = true;
+    try {
+        v.reserve(10);
+    } catch (const std::exception&) {
+        std::cout << "caught ";
+    }
+    T::in_new = false;
+    std::cout << T::copies << ' ' << T::alive_copies << ' ' << v.size() << v[4].v << ' ' << (v.capacity() == 5) << '\n';
+}
+--- expect
+caught 4 0 54 1
+--- prompt
+У старому буфері 5 живих `T`. `reserve(10)` виділяє новий буфер і **копіює** туди елементи, не змінюючи старих. Копіювання може кинути; деструктор не кидає. Три копії вдалися, четверта кинула виключення; старий буфер ще не чіпали.
+
+**А.** Скільки живих `T` у новому буфері одразу після виключення, до відкату?
+**Б.** Що саме треба знищити під час відкату і в якому порядку?
+**В.** Яку пам'ять звільнити, а яку залишити?
+**Г.** Що побачить користувач у векторі після виключення (розмір, значення, місткість)? Чому старий буфер не можна було звільнити раніше?
+--- answer
+А: 3. Б: три вже скопійовані T у новому буфері — у зворотному порядку створення. В: звільнити новий буфер; старий з його 5 елементами залишити. Г: вектор як до виклику: size 5, ті самі значення, capacity 5 (строга гарантія). Старий буфер — єдине місце, де ще живуть дані; якщо звільнити його до успіху копіювання, при виключенні дані буде втрачено.
+--- explain
+**Чому.** Строга гарантія `reserve`: або успіх, або стан як до виклику. Тому новий буфер будується «осторонь», і лише після повного успіху виконується обмін вказівників і звільнення старого. При виключенні прибираємо лише те, що встигли створити, і звільняємо новий буфер.
+
+**Перевірено:** на `std::vector` з копіюванням, що кидає на 4-й копії: виключення спіймано, усі 3 створені копії знищено (`alive_copies` = 0), вектор лишився з 5 елементами й місткістю 5 (GCC і Clang, ASan без витоків).
+
+**Типова помилка:** знищити «останній, що кинув» (його не було створено), або звільнити старий буфер.
+--- sources
+[Лекція 21, «capacity — 1»], [Лекція 18, «Використання виключень»], https://en.cppreference.com/w/cpp/container/vector/reserve
+
+=== q121
+topic: my_vector (лаба 4)
+lecture: лаба 4
+level: 3
+kind: Опитування лаби 4 · №4 аргумент з власного вектора
+root: 19
+weight: 1.0
+--- code
+#include <iostream>
+#include <string>
+#include <vector>
+int main() {
+    std::vector<std::string> v;
+    v.reserve(2);
+    v.push_back("first long string, definitely not in SSO");
+    v.push_back("second");
+    v.push_back(v.front());
+    v.push_back(v[1]);
+    std::cout << v.size() << ' ' << v[2].substr(0, 5) << ' ' << v[3] << '\n';
+}
+--- expect
+4 first second
+--- prompt
+Безпосередньо перед третім `push_back` виконується `size() == capacity()`. `push_back(const T&)` має додати копію аргументу.
+
+```cpp
+my_vector<std::string> v;
+v.reserve(2);
+v.push_back("first long string");
+v.push_back("second");
+v.push_back(v.front());
+```
+
+**А.** Які значення мають бути у векторі після успішного третього `push_back`?
+**Б.** На який елемент посилається аргумент третього виклику?
+**В.** Чому небезпечно спочатку перенести елементи в новий буфер і звільнити старий, а вже потім скопіювати аргумент?
+**Г.** Назвіть один спосіб реалізації без цієї проблеми (не приймаючи аргумент завжди за значенням).
+--- answer
+А: "first long string", "second", "first long string". Б: на v[0] у старому буфері. В: після переміщення/звільнення старого буфера посилання висить — копіюємо з переміщеного або вже звільненого рядка (невизначена поведінка). Г: спершу сконструювати новий елемент у новому буфері з аргументу (поки старий живий), потім перенести старі елементи, і лише після цього звільнити старий буфер; або заздалегідь зробити тимчасову копію аргументу до реалокації.
+--- explain
+**Чому.** Аргумент `const T&` може вказувати всередину самого вектора. Реалокація інвалідує всі посилання на елементи, тож кожен крок, що читає аргумент, має відбутися до звільнення чи переміщення старого буфера. `std::vector` зобов'язаний коректно обробляти такий виклик.
+
+**Перевірено:** на `std::vector<std::string>`: `push_back(v.front())` і `push_back(v[1])` під час реалокації дають правильні копії (GCC і Clang, ASan без помилок).
+
+**Типова помилка:** у пункті Г лише повторити, що «буде помилка», без конкретного порядку кроків.
+--- sources
+[Лекція 21, «Інвалідація ітераторів»], [Лекція 21, «insert»], https://en.cppreference.com/w/cpp/container/vector/push_back
+
+=== q122
+topic: my_vector (лаба 4)
+lecture: лаба 4
+level: 2
+kind: Опитування лаби 4 · №5 копіювання й переміщення
+root: 28
+weight: 0.5
+--- code
+#include <iostream>
+#include <utility>
+#include <vector>
+int main() {
+    std::vector<int> a{1, 2, 3};
+    std::vector<int> b = a;
+    b[0] = 100;
+    const int* old = a.data();
+    std::vector<int> c = std::move(a);
+    std::cout << a.size() << b[0] << c[0] << (c.data() == old) << '\n';
+}
+--- expect
+010011
+--- prompt
+**А.** Спрощений копіювальний конструктор копіює лише поля `data_`, `size_`, `capacity_`. Які дві небезпечні помилки це спричинить?
+**Б.** Що має робити правильний копіювальний конструктор? Яку місткість достатньо виділити?
+**В.** Після переміщувального конструктора, що забирає буфер, у якому стані має бути `src` і чому?
+--- answer
+А: два вектори володіють одним буфером: зміна через один видна в іншому, і при знищенні обох — подвійне звільнення (double free) та подвійна деструкція елементів. Б: виділити власний буфер (достатньо size_ місця), скопіювати-сконструювати туди size_ елементів, встановити size_ і capacity_. В: data_ = nullptr, size_ = capacity_ = 0 — порожній, але коректний: його деструктор нічого не знищить і не звільнить, а сам об'єкт можна знову використовувати.
+--- explain
+**Чому.** Вектор володіє буфером, тож копія мусить бути глибокою. Переміщення передає володіння: новий об'єкт забирає вказівник, а джерело стає порожнім, інакше обидва деструктори звільнять ту саму пам'ять.
+
+**Перевірено:** зміна копії не впливає на оригінал; після переміщення джерело порожнє, а новий вектор отримав той самий буфер (`c.data() == old`) — вивід `010011` (GCC і Clang).
+
+**Типова помилка:** назвати лише «виділимо нову пам'ять, не звільнивши стару» замість спільного володіння й double free.
+--- sources
+[Лекція 13, «Правило трьох/правило п’яти/правило нуля»], [Лекція 29, «Неявно генеровані методи і переміщення»], https://en.cppreference.com/w/cpp/language/copy_constructor
+
+=== q123
+topic: my_vector (лаба 4)
+lecture: лаба 4
+level: 2
+kind: Опитування лаби 4 · №6 insert і erase
+root: 19
+weight: 0.5
+--- code
+#include <iostream>
+#include <string>
+#include <vector>
+int main() {
+    std::vector<std::string> v{"A", "B", "C", "D"};
+    v.reserve(12);
+    auto it = v.insert(v.begin() + 1, std::string("Y"));
+    for (auto& s : v) std::cout << s;
+    std::cout << ' ' << *it << ' ';
+    auto e = v.erase(v.begin() + 3);
+    for (auto& s : v) std::cout << s;
+    std::cout << ' ' << *e << ' ' << v.size() << '\n';
+}
+--- expect
+AYBCD Y AYBD D 4
+--- prompt
+```cpp
+my_vector<std::string> v{"A", "B", "C", "D"};
+v.reserve(12);
+auto it = v.insert(v.begin() + 1, std::string("Y"));
+auto e = v.erase(v.begin() + 3);
+```
+
+**А.** Які значення міститиме `v` після `insert` і чому дорівнює `*it`? А після `erase` — `v` і `*e`?
+**Б.** Чому для `insert` недостатньо збільшити `size_` і записати значення на місце? Що відбувається з елементами праворуч?
+--- answer
+А: після insert — A Y B C D, *it = "Y" (insert повертає ітератор на вставлений елемент); після erase — A Y B D, *e = "D" (erase повертає ітератор на наступний за видаленим). Б: елементи праворуч від позиції треба зсунути на одну вправо: останній переміщується в сиру пам'ять за кінцем (конструюванням), решта — переміщувальним присвоєнням справа наліво, лише потім у звільнене місце присвоюється нове значення; у кінці буфера з'являється новий живий об'єкт — без конструювання там була б сира пам'ять.
+--- explain
+**Чому.** Між `[size_, capacity_)` немає об'єктів, тому крайній правий елемент можна лише **сконструювати** на новому місці, а не присвоїти. `erase` навпаки: зсуває хвіст ліворуч присвоєнням і **знищує** останній, що став зайвим.
+
+**Перевірено:** вивід `AYBCD Y AYBD D 4` (GCC і Clang).
+
+**Типова помилка:** вважати, що `insert` повертає ітератор на наступний елемент, або що «старий» `C` лишається на місці.
+--- sources
+[Лекція 21, «insert»], [Лекція 21, «erase»], https://en.cppreference.com/w/cpp/container/vector/insert
+
+=== q124
+topic: my_vector (лаба 4)
+lecture: лаба 4
+level: 2
+kind: Опитування лаби 4 · №7 ітератори й інвалідація
+root: 19
+weight: 0.5
+--- code
+#include <iostream>
+#include <vector>
+int main() {
+    std::vector<int> v{1, 2, 3, 4};
+    v.reserve(10);
+    auto it = v.begin() + 1;
+    v.push_back(5);
+    std::cout << *it << ' ';
+    auto first = v.begin();
+    v.erase(v.begin() + 2);
+    std::cout << *first << ' ' << v.size() << '\n';
+}
+--- expect
+2 1 4
+--- prompt
+```cpp
+my_vector<int> v{1, 2, 3, 4};
+v.reserve(10);
+auto it = v.begin() + 1;
+auto old_end = v.end();
+v.push_back(5);          // (1)
+auto first = v.begin();
+v.erase(v.begin() + 2);  // (2)
+```
+
+**А.** Чи можна після (1) розіменувати `it`? Чи дійсний `old_end`? Коротко чому.
+**Б.** Після (2): чи дійсний `first`? А ітератори на позиції 2 і далі? Поясніть правило.
+--- answer
+А: так, *it = 2: реалокації немає (5 ≤ 10), елементи не переїхали. old_end — ні: він указував на кінець, а кінець після push_back змістився, на його місці тепер елемент — стандарт вважає старий end() інвалідованим. Б: first дійсний: erase інвалідує лише ітератори на видалений елемент і праворуч від нього (вони зсунулися), а все ліворуч лишається.
+--- explain
+**Чому.** Для `vector`: реалокація інвалідує все; без реалокації `push_back` інвалідує лише `end()`; `erase(pos)` інвалідує `pos` і все праворуч, включно з `end()`.
+
+**Перевірено:** вивід `2 1 4` (GCC і Clang, ASan без помилок). Розіменування старого `end()` у програму не входить.
+
+**Типова помилка:** вважати, що будь-який `push_back` інвалідує всі ітератори, або що `erase` інвалідує й ітератори ліворуч.
+--- sources
+[Лекція 21, «Інвалідація ітераторів»], https://en.cppreference.com/w/cpp/container#Iterator_invalidation
+
+=== q125
+topic: my_vector (лаба 4)
+lecture: лаба 4
+level: 2
+kind: Опитування лаби 4 · №8 сумісність зі STL і тести
+root: 0
+weight: 0.5
+--- code
+#include <algorithm>
+#include <iostream>
+#include <iterator>
+#include <string>
+#include <vector>
+template <typename T>
+struct mini_vec {
+    using value_type = T;
+    std::vector<T> impl;
+    void push_back(const T& x) { std::cout << 'p'; impl.push_back(x); }
+};
+int main() {
+    std::vector<int> src{9, 10};
+    mini_vec<int> dst;
+    std::copy(src.begin(), src.end(), std::back_inserter(dst));
+    std::vector<std::string> a{"deep copy check: long string beyond SSO"};
+    auto b = a;
+    b[0][0] = 'D';
+    std::cout << ' ' << dst.impl.size() << ' ' << a[0][0] << b[0][0] << '\n';
+}
+--- expect
+pp 2 dD
+--- prompt
+```cpp
+std::vector<int> src{9, 10};
+my_vector<int> dst;
+std::copy(src.begin(), src.end(), std::back_inserter(dst));
+```
+
+**А.** Який метод `dst` викликає `std::back_inserter(dst)` під час запису чергового значення? Що ще потрібно в класі, щоб `back_inserter` компілювався?
+**Б.** Чому тестів лише з `my_vector<int>` недостатньо? Назвіть один змістовний додатковий тест.
+--- answer
+А: push_back(const value_type&) (або push_back(value_type&&) для rvalue); у класі потрібен псевдонім value_type. Б: int — тривіальний тип: помилки в конструюванні, деструкції, глибокому копіюванні й переміщенні на ньому непомітні. Тест: my_vector<std::string> з довгими рядками — скопіювати, змінити копію й перевірити, що оригінал не змінився; або тип-лічильник, що перевіряє, що кожен створений T знищено рівно раз.
+--- explain
+**Чому.** `std::back_insert_iterator<C>` при присвоєнні викликає `container->push_back(value)` і оголошує `typename C::value_type`. Для `int` неправильний час життя не дає видимих симптомів, тому лабу перевіряють на нетривіальних типах і під ASan.
+
+**Перевірено:** `back_inserter` на мінімальному класі з `value_type` і `push_back` викликає `push_back` двічі; глибока копія `std::vector<std::string>` не змінює оригіналу — вивід `pp 2 dD` (GCC і Clang).
+
+**Типова помилка:** залишити пункт порожнім — назва методу тут один рядок і майже гарантовані бали.
+--- sources
+[Лекція 22, «<iterator> — допоміжні засоби роботи з ітераторами»], https://en.cppreference.com/w/cpp/iterator/back_insert_iterator

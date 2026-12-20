@@ -1764,8 +1764,8 @@ function nextQ(m) {
   if (P.i >= P.list.length && !P.sent) { P.sent = true; sendStats(P); }
   renderPractice(); window.scrollTo({top:$('#prbox').offsetTop - 10});
 }
-function startPractice(list, title) {
-  S.pr = {list, i:0, marks:[], sc:{}, parts:{}, phase:'', ans:'', v:null, place:{}, sel:null, scale:$('#psc').value, title};
+function startPractice(list, title, scale) {
+  S.pr = {list, i:0, marks:[], sc:{}, parts:{}, phase:'', ans:'', v:null, place:{}, sel:null, scale:scale || $('#psc').value, title};
   if (location.hash !== '#practice') location.hash = '#practice'; else renderPractice();
   window.scrollTo({top:0});
 }
@@ -1810,7 +1810,7 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'topen') { S.testTab = 'variant'; location.hash = '#test/' + id; }
   else if (a === 'ttab') { S.testTab = b.dataset.v; renderTopicBox(); }
-  else if (a === 'tstart') { const t = S.tests.find(x => x.id === id); if (t) startPractice(testQs(t), t.title); }
+  else if (a === 'tstart') { const t = S.tests.find(x => x.id === id); if (t) startPractice(testQs(t), t.title, t.format === 'lab' ? 'lab' : t.format === 'exam' || t.format === 'midterm' ? 'mid' : ''); }
   else if (a === 'tquick') { const lv = b.dataset.lv || ''; startPractice(verified().filter(q => q.topic === S.topic && lvOk(q, lv)), S.topic + (lv ? ' · рівень ' + LVN[lv] : '')); }
   else if (a === 'gentest') { const tids = tplFor(S.topic).map(t => t.id); startPractice(genSet(tids, tids.length * Math.ceil(3 / tids.length)), S.topic + ' · згенерований'); }
   else if (a === 'genmix') startPractice(genSet(shuf(GT.list.map(t => t.id)).slice(0, 8), 8), 'Згенерований мікс');
