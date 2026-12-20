@@ -32,10 +32,24 @@ async function run(cmd, args) {
   const n = waitq.shift(); if (n) n(); else active--;
   return r;
 }
+// Назви слайдів у джерелах звіряються з текстом PDF (якщо тека лекцій є поруч).
+const lec = path.join(here, '..', '..', 'lectures'), lecText = {};
+const norm = s => s.toLowerCase().replace(/[’ʼ`']/g, "'").replace(/[”“«»"]/g, '').replace(/[–—−]/g, '-').replace(/[^\p{L}\p{N}<>:+'&*#=.\-]+/gu, '');
+function lecture(n) {
+  if (lecText[n] === undefined) {
+    const f = fs.readdirSync(lec).find(f => f.startsWith(`cpp1_lecture${n}_`) && f.endsWith('.pdf'));
+    lecText[n] = f ? norm(execFileSync('pdftotext', [path.join(lec, f), '-'], {encoding: 'utf8', maxBuffer: 1 << 26})) : '';
+  }
+  return lecText[n];
+}
+function cite(q) {
+  if (!fs.existsSync(lec)) return [];
+  return [...(q._sources || '').matchAll(/\[Лекція ([\d-]+), «([^»]+)»/g)].filter(m => !lecture(m[1]).includes(norm(m[2]))).map(m => `немає в лекції ${m[1]}: «${m[2]}»`);
+}
 let fail = 0;
 async function check(q) {
   const std = '-std=' + (q.std || 'c++20');
-  const errs = [];
+  const errs = cite(q);
   if (q._code) {
     const f = path.join(tmp, q.id + '.cpp');
     fs.writeFileSync(f, q._code + '\n');

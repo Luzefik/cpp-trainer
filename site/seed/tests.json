@@ -58,7 +58,7 @@
    "q49"
   ],
   "status": "verified",
-  "title": "Мідтерм: розбір типових помилок",
+  "title": "Мідтерм · розбір типових помилок",
   "topic": "Мідтерм: типові помилки",
   "createdAt": "2026-12-02T14:40:00.000Z"
  },
@@ -250,7 +250,8 @@
   "level": 3,
   "qids": [
    "q50",
-   "q60"
+   "q60",
+   "q80"
   ],
   "status": "verified",
   "title": "Завдання у форматі іспиту: Шаблони",
@@ -263,7 +264,8 @@
   "level": 3,
   "qids": [
    "q51",
-   "q61"
+   "q61",
+   "q81"
   ],
   "status": "verified",
   "title": "Завдання у форматі іспиту: Спеціалізація та перевантаження шаблонів",
@@ -276,7 +278,8 @@
   "level": 3,
   "qids": [
    "q52",
-   "q62"
+   "q62",
+   "q82"
   ],
   "status": "verified",
   "title": "Завдання у форматі іспиту: Концепції",
@@ -289,7 +292,8 @@
   "level": 3,
   "qids": [
    "q53",
-   "q63"
+   "q63",
+   "q83"
   ],
   "status": "verified",
   "title": "Завдання у форматі іспиту: Успадкування й поліморфізм",
@@ -302,7 +306,8 @@
   "level": 3,
   "qids": [
    "q54",
-   "q64"
+   "q64",
+   "q84"
   ],
   "status": "verified",
   "title": "Завдання у форматі іспиту: Віртуальні функції та vtable",
@@ -315,7 +320,8 @@
   "level": 3,
   "qids": [
    "q55",
-   "q65"
+   "q65",
+   "q85"
   ],
   "status": "verified",
   "title": "Завдання у форматі іспиту: Класи та час життя",
@@ -328,7 +334,8 @@
   "level": 3,
   "qids": [
    "q56",
-   "q66"
+   "q66",
+   "q86"
   ],
   "status": "verified",
   "title": "Завдання у форматі іспиту: Динамічна пам'ять і розумні вказівники",
@@ -341,7 +348,8 @@
   "level": 3,
   "qids": [
    "q57",
-   "q67"
+   "q67",
+   "q87"
   ],
   "status": "verified",
   "title": "Завдання у форматі іспиту: Словникові типи",
@@ -354,7 +362,8 @@
   "level": 3,
   "qids": [
    "q58",
-   "q68"
+   "q68",
+   "q88"
   ],
   "status": "verified",
   "title": "Завдання у форматі іспиту: Контейнери й ітератори",
@@ -367,11 +376,333 @@
   "level": 3,
   "qids": [
    "q59",
-   "q69"
+   "q69",
+   "q89"
   ],
   "status": "verified",
   "title": "Завдання у форматі іспиту: Ranges, модулі, рефлексія",
   "topic": "Ranges, модулі, рефлексія",
   "createdAt": "2026-12-19T18:00:00.000Z"
+ },
+ {
+  "id": "t-exam3",
+  "format": "exam",
+  "level": 3,
+  "qids": [
+   "q80",
+   "q81",
+   "q82",
+   "q83",
+   "q84",
+   "q85",
+   "q86",
+   "q87",
+   "q88",
+   "q89"
+  ],
+  "status": "verified",
+  "title": "Варіант 3 · рівень 3",
+  "topic": "Іспит",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-midterm3",
+  "format": "midterm",
+  "level": 3,
+  "qids": [
+   "q70",
+   "q71",
+   "q72",
+   "q73",
+   "q74",
+   "q75",
+   "q76",
+   "q77",
+   "q78",
+   "q79"
+  ],
+  "status": "verified",
+  "title": "Мідтерм · варіант 2 · рівень 3",
+  "topic": "Мідтерм: типові помилки",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-ratio",
+  "format": "lab",
+  "level": 2,
+  "qids": [
+   "q104",
+   "q105",
+   "q106",
+   "q107",
+   "q108",
+   "q109"
+  ],
+  "status": "verified",
+  "title": "Практична 2: раціональні числа · рівень 2",
+  "topic": "Лаба 2: раціональні числа",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-vector",
+  "format": "lab",
+  "level": 3,
+  "qids": [
+   "q90",
+   "q93",
+   "q91",
+   "q95",
+   "q92",
+   "q112",
+   "q113",
+   "q114"
+  ],
+  "status": "verified",
+  "title": "Практична 4: my_vector · рівень 3",
+  "topic": "my_vector / my_array (лаби 5–6, 8–9)",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-optional3",
+  "format": "lab",
+  "level": 3,
+  "qids": [
+   "q121",
+   "q118",
+   "q100",
+   "q101",
+   "q21",
+   "q119",
+   "q120",
+   "q117"
+  ],
+  "status": "verified",
+  "title": "Практична 3: my_optional · рівень 3",
+  "topic": "my_optional (лаби 3–4)",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-complex",
+  "format": "complex",
+  "level": 3,
+  "qids": [
+   "q73",
+   "q126",
+   "q122",
+   "q110",
+   "q91",
+   "q125",
+   "q118",
+   "q131",
+   "q134"
+  ],
+  "status": "verified",
+  "title": "Комплексний тест: кілька тем у кожному питанні · рівень 3",
+  "topic": "",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-special",
+  "format": "topic",
+  "level": 2,
+  "qids": [
+   "q115",
+   "q116",
+   "q55"
+  ],
+  "status": "verified",
+  "title": "Опитування: спеціальні методи класів",
+  "topic": "Класи та час життя",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-hratio",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q110",
+   "q111"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Лаба 2: раціональні числа",
+  "topic": "Лаба 2: раціональні числа",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-hvector",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q94",
+   "q96",
+   "q97"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: my_vector / my_array (лаби 5–6, 8–9)",
+  "topic": "my_vector / my_array (лаби 5–6, 8–9)",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-htypes",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q70",
+   "q123"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Фундаментальні типи та перетворення",
+  "topic": "Фундаментальні типи та перетворення",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-hrefs",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q74",
+   "q122"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Посилання, переміщення, forwarding",
+  "topic": "Посилання, переміщення, forwarding",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-hinit",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q75",
+   "q124"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Ініціалізація: агрегати, звуження",
+  "topic": "Ініціалізація: агрегати, звуження",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-hoverload",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q77",
+   "q127"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Перевантаження та constexpr",
+  "topic": "Перевантаження та constexpr",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-hprep",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q79",
+   "q128"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Препроцесор",
+  "topic": "Препроцесор",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-hexcept",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q78",
+   "q125"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Виключення і RAII",
+  "topic": "Виключення і RAII",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-hmemmap",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q72",
+   "q126"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Карта пам'яті",
+  "topic": "Карта пам'яті",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-hpointers",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q102",
+   "q103"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Вказівники й масиви",
+  "topic": "Вказівники й масиви",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-halgo",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q98",
+   "q99"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Алгоритми STL (лаба 10)",
+  "topic": "Алгоритми STL (лаба 10)",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-hthreads",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q131",
+   "q132"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Конкурентність",
+  "topic": "Конкурентність",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-hcoro",
+  "format": "topic",
+  "level": 3,
+  "qids": [
+   "q134"
+  ],
+  "status": "verified",
+  "title": "Складні завдання: Корутини",
+  "topic": "Корутини",
+  "createdAt": "2026-12-20T12:00:00.000Z"
+ },
+ {
+  "id": "t-midterm2",
+  "format": "midterm",
+  "level": 2,
+  "qids": [
+   "q135",
+   "q136",
+   "q137",
+   "q138",
+   "q139",
+   "q140",
+   "q141",
+   "q142",
+   "q143",
+   "q144"
+  ],
+  "status": "verified",
+  "title": "Мідтерм · варіант 1 · рівень 2",
+  "topic": "Мідтерм: типові помилки",
+  "createdAt": "2026-12-20T18:00:00.000Z"
  }
 ]
