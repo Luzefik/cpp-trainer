@@ -71,7 +71,7 @@ async function modules(body) { // кілька файлів модуля
   if (!r.status) cache[k.h] = out;
   return out;
 }
-const INC = ['algorithm','any','array','cassert','concepts','coroutine','cstddef','cstdint','cstring','deque','expected','format','functional','iomanip','iostream','iterator','limits','list','map','memory','new','numeric','optional','ranges','set','span','sstream','stdexcept','string','string_view','tuple','type_traits','typeinfo','unordered_map','utility','variant','vector'].map(x => `#include <${x}>`).join('\n') + '\n';
+const INC = ['algorithm','any','array','atomic','cassert','chrono','concepts','condition_variable','coroutine','cstddef','cstdint','cstring','deque','expected','format','functional','future','iomanip','iostream','iterator','limits','list','map','memory','mutex','new','numeric','optional','ranges','set','span','sstream','stdexcept','string','string_view','thread','tuple','type_traits','typeinfo','unordered_map','utility','variant','vector'].map(x => `#include <${x}>`).join('\n') + '\n';
 
 const norm = s => s.toLowerCase().replace(/[’ʼ`']/g, "'").replace(/[”“«»"]/g, '').replace(/[–—−]/g, '-').replace(/[^\p{L}\p{N}<>:+'&*#=.\-]+/gu, '');
 const lecText = {};
