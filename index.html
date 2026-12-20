@@ -112,11 +112,20 @@ details.key[open] summary::before{content:"▾ "}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .seg button{border:0;border-radius:0;min-height:38px}
 .seg button[aria-pressed=true]{background:var(--blue);color:var(--blueInk)}
-.lv{display:inline-flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
-.lv>span:first-child{font-size:14px;color:var(--mute)}
-.lv .seg button small{font-size:12px;opacity:.75;margin-left:5px;font-variant-numeric:tabular-nums}
-.lv .seg button:disabled{opacity:.45}
-@media(max-width:600px){.lv .lw{display:none}#tpage .list .rw,#midbox .list .rw{grid-template-columns:minmax(0,1fr)}#tpage .list .rw .nm{flex:1 0 100%}}
+.lv{display:grid;gap:6px}
+.lv>span:first-child,.mk .q{font-size:14px;color:var(--mute)}
+.lv .lo{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.lv .lo button{display:grid;gap:2px;text-align:left;justify-items:start;align-content:center;padding:9px 14px;min-height:56px}
+.lv .lo button b{font-size:15px}
+.lv .lo button small{font-size:13px;opacity:.8;font-weight:400;font-variant-numeric:tabular-nums}
+.lv .lo button[aria-pressed=true]{background:var(--blue);color:var(--blueInk);border-color:var(--blue)}
+.lv .lo button:disabled{opacity:.5}
+.lv .lh{margin:0;font-size:14px;color:var(--mute)}
+.mk{display:grid;gap:16px}
+.mk h3,.mk p{margin:0}
+.mk .ct{display:grid;gap:6px;justify-items:start}
+.mk select{max-width:100%}
+@media(max-width:600px){.lv .lo{grid-template-columns:1fr 1fr}#tpage .list .rw,#midbox .list .rw{grid-template-columns:minmax(0,1fr)}#tpage .list .rw .nm{flex:1 0 100%}}
 .mgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:start}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin-bottom:22px}
 .kpi b{display:block;font:700 clamp(28px,4vw,40px)/1 Unbounded,sans-serif;font-variant-numeric:tabular-nums}
@@ -279,7 +288,7 @@ tr.done td:first-child{text-decoration:line-through}
 <section data-view="topics">
   <h2>Конспекти й тести за темами</h2>
   <p class="lead">Відкрийте тему: конспект за лекціями з прикладами, пастками й підсумком, а нижче — тести. Кожна точка — перевірене компілятором питання банку. Згенеровані тести щоразу мають нові числа, імена й порядок, тож відповіді не завчиш: треба розуміти. Пояснення «чому» перевіряє Claude.</p>
-  <div class="bar"><span id="tlv"></span><button class="pri" data-act="genmix">Мікс: 8 питань з різних тем</button></div>
+  <div id="tlv" style="margin-bottom:26px"></div>
   <div id="shelf"></div>
   <div class="sheet gen" data-w id="gen">
     <h3>Згенерувати новий варіант</h3>
@@ -1080,7 +1089,7 @@ window.CPP_NOTES = [{"slug":"types","topic":"Фундаментальні тип
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const use = n => (window.claude && window.claude.use) ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
-const S = {q:[], spec:[], roots:[], tests:[], todo:[], log:[], got:{}, me:null, canWrite:null, names:{}, asked:new Set(), db:null, user:null, sample:null, dl:null, topic:null, test:null, testTab:'variant', pr:null, gen:null, err:'', my:{byQ:{}}, notes:[], myGot:false, scan:null, lvl:''};
+const S = {q:[], spec:[], roots:[], tests:[], todo:[], log:[], got:{}, me:null, canWrite:null, names:{}, asked:new Set(), db:null, user:null, sample:null, dl:null, topic:null, test:null, testTab:'variant', pr:null, gen:null, err:'', my:{byQ:{}}, notes:[], myGot:false, scan:null, lvl:'', cnt:5, mkt:''};
 const TOPICS = ['Мідтерм: типові помилки','Фундаментальні типи та перетворення','Вказівники й масиви','Посилання, переміщення, forwarding','Ініціалізація: агрегати, звуження','Перевантаження та constexpr','Препроцесор','Класи та час життя','Карта пам\'яті','Динамічна пам\'ять і розумні вказівники','my_optional (лаби 3–4)','my_vector / my_array (лаби 5–6, 8–9)','Успадкування й поліморфізм','Віртуальні функції та vtable','Шаблони','Спеціалізація та перевантаження шаблонів','Концепції','Словникові типи','Виключення і RAII','Контейнери й ітератори','Алгоритми STL (лаба 10)','Ranges, модулі, рефлексія','Конкурентність','Корутини','Лаба 1: printf','Лаба 2: раціональні числа','Хрестики-нулики (лаби 11–12)'];
 const EXAM = 'Іспит';
 const NOTES = window.CPP_NOTES || [];
@@ -1230,9 +1239,31 @@ const bankAt = (t, l) => verified().filter(q => (!t || q.topic === t) && atLv(q,
 const tplAt = (t, l) => (t ? tplFor(t) : GT.list).filter(x => atLv(x, l));
 const cntAt = (t, l) => bankAt(t, l).length + tplAt(t, l).length;
 const lvFor = t => S.lvl && cntAt(t, S.lvl) ? S.lvl : '';
-function lvSeg(t) {
-  const cur = lvFor(t);
-  return `<span class="lv" role="group" aria-label="Складність"><span>Складність</span><span class="seg">${['', 1, 2, 3].map(l => { const n = cntAt(t, l); return `<button type="button" data-act="lvl" data-v="${l}" aria-pressed="${String(l) === cur}"${n ? '' : ' disabled'} title="${l ? 'Рівень ' + l + ' · ' + LVL[l] : 'Усі рівні'}: ${n} завдань">${l ? `${l}<span class="lw"> · ${LVL[l]}</span>` : 'Усі'}<small>${n}</small></button>`; }).join('')}</span></span>`;
+const LVH = {'':'Завдання всіх рівнів, від простіших до складніших.', 1:'Факти й один крок міркування. Для початку теми.', 2:'Як у справжніх опитуваннях і мідтермі.', 3:'Кілька правил в одному питанні, більше «чому».'};
+function lvCards(cur, ls, cnt, note) {
+  return `<div class="lv" role="group" aria-label="Складність"><span>Складність</span><div class="lo">${ls.map(l => { const n = cnt && cnt(l); return `<button type="button" data-act="lvl" data-v="${l}" aria-pressed="${String(l) === cur}"${cnt && !n ? ' disabled' : ''}><b>${l ? l + ' · ' + LVL[l] : 'Усі рівні'}</b>${cnt ? `<small>${n ? 'завдань: ' + n : 'ще немає'}</small>` : ''}</button>`; }).join('')}</div><p class="lh">${note || LVH[cur]}</p></div>`;
+}
+const lvSeg = t => lvCards(lvFor(t), ['', 1, 2, 3], l => cntAt(t, l), S.lvl && !lvFor(t) ? `Завдань рівня ${S.lvl} тут ще немає, тому вибрано всі рівні.` : '');
+// Генератор тесту: тема + рівень + кількість. Один шаблон дає не більше трьох варіантів за раз.
+const maxAt = (t, l) => t ? bankAt(t, l).length + 3 * tplAt(t, l).length : allTopics().reduce((s, x) => s + (tplAt(x, l).length ? 3 : Math.min(3, bankAt(x, l).length)), 0);
+const cntOpts = (t, l) => { const m = Math.min(maxAt(t, l), 15); return [...new Set([3, 5, 8, 10, 15].filter(x => x < m).concat(m))]; };
+const cntFor = (t, l) => { const o = cntOpts(t, l); return o.filter(x => x <= S.cnt).pop() || o[0]; };
+const lvOf = q => +(q.level || (GT.list.find(x => x.id === q.tid) || {}).level || 2);
+function compose(t, l, n) {
+  let list;
+  if (!t) list = mixSet(l, n);
+  else {
+    const ids = shuf(tplAt(t, l).map(x => x.id)), g = genSet(ids, ids.length * 3);
+    list = [...shuf([...bankAt(t, l), ...g.slice(0, ids.length)]), ...g.slice(ids.length)].slice(0, n);
+  }
+  return list.sort((a, b) => lvOf(a) - lvOf(b));
+}
+function runTest(t, l, n) { startPractice(compose(t, l, n), (t || 'Мікс тем') + lvName(l), {topic:t, lvl:l, make:n}); }
+const plq = n => n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'питання' : 'питань';
+function mkBox(t, pick) {
+  const l = lvFor(t), n = cntFor(t, l);
+  const sel = pick ? `<label class="q" style="display:grid;gap:6px;justify-items:start">Тема<select data-mkt><option value="">Мікс: різні теми</option>${allTopics().filter(x => cntAt(x)).map(x => `<option${x === t ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : '';
+  return `<div class="sheet mk"><h3>${pick ? 'Скласти тест' : 'Скласти тест на тему'}</h3>${sel}${lvSeg(t)}${cntOpts(t, l).length < 2 ? '' : `<div class="ct"><span class="q">Скільки питань</span><span class="seg" role="group" aria-label="Скільки питань">${cntOpts(t, l).map(x => `<button type="button" data-act="mkn" data-v="${x}" aria-pressed="${x === n}">${x}</button>`).join('')}</span></div>`}<div><button class="pri" data-act="mk" data-t="${esc(t)}">Скласти й пройти: ${n} ${plq(n)}</button></div><p class="q">Щоразу новий набір: питання банку${tplAt(t, l).length ? ' і завдання з новими числами та іменами' : ' у випадковому порядку'}. Усе перевірено компілятором.</p></div>`;
 }
 function mixSet(l, n) { // по одному завданню з різних тем: згенероване, а якщо генератора немає — з банку
   const out = [], seen = new Set();
@@ -1340,12 +1371,12 @@ function renderMid() {
   const row = t => `<div class="rw" style="border-bottom:1px solid var(--line);padding:12px 0"><span class="nm"><b>${esc(t.title)}</b><br><span style="font-size:14px;color:var(--mute)">${esc(D[t.id] || '')}</span></span><span class="acts"><button class="pri" data-act="tstart" data-id="${esc(t.id)}">Пройти</button><a class="btn" href="#test/${esc(t.id)}">Варіант і ключ</a></span></div>`;
   const cur = midLv();
   $('#midbox').innerHTML = !ts.length ? '<div class="empty">Завантажую варіанти…</div>' : `<div class="sheet list">${ts.map(row).join('')}</div>
-<div class="exam" style="margin-top:22px"><h3>Випадковий варіант</h3><p>Для кожного з 10 місць береться випадкове питання банку на цю тему. Бали — як у мідтермі, разом 15. Частина питань може збігатися з готовими варіантами.</p><div class="bar" style="margin:0"><span class="lv" role="group" aria-label="Складність"><span>Складність</span><span class="seg">${[['', 'Усі'], ['2', '2<span class="lw"> · стандарт</span>'], ['3', '3<span class="lw"> · поглиблений</span>']].map(([v, h]) => `<button type="button" data-act="lvl" data-v="${v}" aria-pressed="${v === cur}">${h}</button>`).join('')}</span></span><button class="pri" data-act="midrand">Скласти й пройти</button></div></div>
+<div class="exam" style="margin-top:22px"><h3>Випадковий варіант</h3><p>Для кожного з 10 місць береться випадкове питання банку на цю тему. Бали — як у мідтермі, разом 15. Частина питань може збігатися з готовими варіантами.</p><div style="display:grid;gap:14px;justify-items:start">${lvCards(cur, ['', 2, 3], null, cur ? '' : 'Питання рівнів 2 і 3 упереміш, трапляється й рівень 1.')}<button class="pri" data-act="midrand">Скласти й пройти</button></div></div>
 <h3 style="margin:28px 0 10px">Що в якому питанні</h3><div class="md" style="overflow-x:auto"><table><thead><tr><th>№</th><th>Тема</th><th>Бали</th></tr></thead><tbody>${MID.map(([t, w], i) => `<tr><td>${i + 1}</td><td><a href="${esc(topicHref(t))}">${esc(t)}</a></td><td>−${2 * w}…+${w}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function renderShelf() {
   renderMid();
-  $('#tlv').innerHTML = lvSeg('');
+  $('#tlv').innerHTML = mkBox(S.mkt, true);
   const ex = NOTES.filter(n => n.exam).sort((a, b) => a.exam - b.exam).map(n => n.topic);
   const rest = allTopics().filter(t => !ex.includes(t) && t !== MIDT);
   const ev = S.tests.filter(t => t.format === 'exam').sort((a, b) => String(a.title).localeCompare(String(b.title)));
@@ -1373,18 +1404,17 @@ function renderTopicBox() {
     return;
   }
   const T = S.topic, n = noteOf(T), V = n && noteView(n);
-  const lv = lvFor(T), allTests = S.tests.filter(x => x.topic === T);
-  const tests = allTests.filter(x => atLv(x, lv));
-  const qs = bankAt(T, lv), tp = tplAt(T, lv);
-  const genRow = tp.length ? `<div class="rw" style="border-bottom:1px solid var(--line);padding-bottom:10px"><span class="nm"><b>Згенерований тест</b> <span class="tag ok">✓ кожен варіант перевірено GCC і Clang</span><br><span style="font-size:14px;color:var(--mute)">Нові числа, імена й порядок щоразу — відповіді не завчити. ${tp.length} шабл. × ${GT.SEEDS} варіантів.</span></span><span class="acts"><button class="pri" data-act="gentest">Пройти</button></span></div>` : '';
-  const testBox = `<div class="sheet"><div class="qhead"><h3>Тести: ${esc(T)}</h3><span class="acts">${qs.length ? `<button data-act="tquick">Питання банку підряд: ${qs.length}</button>` : ''}<button data-w data-act="gentopic">Попросити Claude про варіант</button></span></div>${cntAt(T) ? `<div class="bar" style="margin:0 0 6px">${lvSeg(T)}</div>` : ''}${genRow || tests.length ? '<div class="list">' + genRow + tests.map(x => `<div class="rw" style="border-bottom:1px solid var(--line);padding-bottom:10px"><span class="nm"><b>${esc(x.title)}</b> <span class="tag">${esc(FMT[x.format] || '')}</span> <span class="tag">рівень ${esc(x.level)}</span> ${x.status === 'verified' ? '<span class="tag ok">✓ перевірено</span>' : '<span class="tag dr">чернетка</span>'}</span><span class="acts">${x.qids ? `<button class="ghost" data-act="tstart" data-id="${esc(x.id)}">Пройти</button>` : ''}<button class="ghost" data-act="topen" data-id="${esc(x.id)}">Варіант і ключ</button></span></div>`).join('') + '</div>' : `<p class="lead" style="margin:0">Готових тестів ${lv ? 'цього рівня' : 'на цю тему'} ще немає. ${qs.length ? 'Можна пройти перевірені питання з банку підряд або згенерувати варіант.' : 'Додайте питання в банк або рядок у «Що додати».'}</p>`}</div>`;
+  const allTests = S.tests.filter(x => x.topic === T);
+  const tests = [...allTests].sort((a, b) => a.level - b.level || String(a.title).localeCompare(String(b.title)));
+  const ready = tests.length ? '<div class="list">' + tests.map(x => `<div class="rw" style="border-bottom:1px solid var(--line);padding-bottom:10px"><span class="nm"><b>${esc(x.title)}</b> <span class="tag">${esc(FMT[x.format] || '')}</span> <span class="tag">рівень ${esc(x.level)} · ${esc(LVL[x.level] || '')}</span> ${x.status === 'verified' ? '<span class="tag ok">✓ перевірено</span>' : '<span class="tag dr">чернетка</span>'}</span><span class="acts">${x.qids ? `<button class="ghost" data-act="tstart" data-id="${esc(x.id)}">Пройти</button>` : ''}<button class="ghost" data-act="topen" data-id="${esc(x.id)}">Варіант і ключ</button></span></div>`).join('') + '</div>' : '<p class="lead" style="margin:0">Готових тестів на цю тему ще немає.</p>';
+  const testBox = `${cntAt(T) ? mkBox(T) + '<div style="height:18px"></div>' : ''}<div class="sheet"><div class="qhead"><h3>Готові тести з ключем</h3><span class="acts"><button data-w data-act="gentopic">Попросити Claude про варіант</button></span></div>${ready}</div>`;
   const vids = vidsOf(T).length ? `<h3 style="margin:26px 0 10px">Відео: CppCon «Back to Basics»</h3><ul class="vids">${vidsOf(T).map(([x, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(x)}</a></li>`).join('')}</ul>` : '';
   const ord = [...NOTES].sort((a, b) => (a.exam || 99) - (b.exam || 99)).map(x => x.topic), at = ord.indexOf(T);
   const pn = at < 0 ? '' : `<div class="pn">${at > 0 ? `<a class="btn" href="${topicHref(ord[at - 1])}">← ${esc(ord[at - 1])}</a>` : '<span></span>'}${at < ord.length - 1 ? `<a class="btn" href="${topicHref(ord[at + 1])}">${esc(ord[at + 1])} →</a>` : ''}</div>`;
   const back = '<a class="back" href="#topics">← Усі теми</a>';
   if (!n) { put(`${back}<h2 style="margin-bottom:14px">${esc(T)}</h2><p class="lead">Конспекту на цю тему ще немає.</p>${testBox}${vids}`); return; }
   const wide = matchMedia('(min-width:821px)').matches;
-  put(`<div class="th" style="--h:${hueOf(T)}">${back}<div class="cover"><h2>${esc(T)}</h2><p class="th1">${inl(esc(n.thesis))}</p><div class="mt">${n.exam ? `<span>Тема іспиту №${esc(n.exam)}</span>` : ''}<span>${/[,;]/.test(n.lectures) ? 'Лекції' : 'Лекція'} ${esc(n.lectures)}</span><span>${V.min} хв читання</span><span>прикладів коду: ${V.code}, усі перевірено компілятором</span></div><div class="go"><a class="btn" data-act="tosum" href="${topicHref(T, V.secs.length)}">Одразу до підсумку</a><a class="btn alt" data-act="totests" href="${topicHref(T, 'tests')}">До тестів</a></div></div>
+  put(`<div class="th" style="--h:${hueOf(T)}">${back}<div class="cover"><h2>${esc(T)}</h2><p class="th1">${inl(esc(n.thesis))}</p><div class="mt">${n.exam ? `<span>Тема іспиту №${esc(n.exam)}</span>` : ''}<span>${/[,;]/.test(n.lectures) ? 'Лекції' : 'Лекція'} ${esc(n.lectures)}</span><span>${V.min} хв читання</span><span>прикладів коду: ${V.code}, усі перевірено компілятором</span></div><div class="go"><a class="btn" data-act="tosum" href="${topicHref(T, V.secs.length)}">Одразу до підсумку</a><a class="btn alt" data-act="totests" href="${topicHref(T, 'tests')}">Скласти тест</a></div></div>
 <div class="legend"><span class="seg"><button data-act="brief" data-v="" aria-pressed="${!S.brief}">Увесь конспект</button><button data-act="brief" data-v="1" aria-pressed="${!!S.brief}">Лише головне</button></span>${Object.keys(CO).filter(k => V.count[k]).map(k => `<span class="lg k-${k}">${CO[k]}${k === 'sum' ? '' : ' · ' + V.count[k]}</span>`).join('')}</div>
 <div class="nt"><details class="ntoc"${wide ? ' open' : ''}><summary>Зміст</summary>${V.secs.map((x, i) => `<a href="${topicHref(T, i + 1)}" data-sec="${i + 1}"><i>${i + 1}</i><span>${inl(esc(x.title))}</span></a>`).join('')}</details><div class="nb md${S.brief ? ' brief' : ''}">${V.html}</div></div>
 <div class="after" id="ns-tests">${testBox}${vids}${pn}</div></div>`);
@@ -1440,7 +1470,7 @@ function renderPractice() {
     const to = P.lvl && P.topic != null && (pct >= 80 ? +P.lvl + 1 : pct < 40 ? P.lvl - 1 : 0), step = to >= 1 && to <= 3 && cntAt(P.topic, to) ? to : 0;
     const advice = pct >= 80 ? (+P.lvl === 3 ? 'Понад 80 % на найвищому рівні. Візьміть іншу тему або мікс.' : 'Понад 80 %: варто спробувати рівень вище.') : pct < 40 ? 'Менше 40 %: перечитайте теорію за посиланнями в ключах і пройдіть рівень нижче.' : 'Добрий результат. Перегляньте питання з помилками у «Моїх помилках».';
     const fresh = P.list.some(q => q.gen);
-    box.innerHTML = `<div class="pr"><article class="sheet"><h3>Готово: ${pct} % від максимуму</h3><p>${esc(advice)}</p><div class="acts"><button class="pri" data-act="pagain">${fresh ? 'Ще раз з новими числами' : 'Ще раз'}</button>${step ? `<button data-act="plevel" data-v="${step}" data-t="${esc(P.topic)}">Перейти на рівень ${step} · ${LVL[step]}</button>` : ''}<a class="btn" href="#mine">Мої помилки</a></div></article>${side}</div>`;
+    box.innerHTML = `<div class="pr"><article class="sheet"><h3>Готово: ${pct} % від максимуму</h3><p>${esc(advice)}</p><div class="acts"><button class="pri" data-act="pagain">${P.make ? 'Скласти новий тест' : fresh ? 'Ще раз з новими числами' : 'Ще раз'}</button>${step ? `<button data-act="plevel" data-v="${step}" data-t="${esc(P.topic)}">Перейти на рівень ${step} · ${LVL[step]}</button>` : ''}<a class="btn" href="#mine">Мої помилки</a></div></article>${side}</div>`;
     return;
   }
   const q = P.list[P.i], ph = P.phase;
@@ -1819,7 +1849,7 @@ function nextQ(m) {
   renderPractice(); window.scrollTo({top:$('#prbox').offsetTop - 10});
 }
 function startPractice(list, title, at = {}) {
-  S.pr = {list, i:0, marks:[], sc:{}, parts:{}, phase:'', ans:'', v:null, place:{}, sel:null, scale:at.scale || $('#psc').value, title, topic:at.topic, lvl:at.lvl};
+  S.pr = {list, i:0, marks:[], sc:{}, parts:{}, phase:'', ans:'', v:null, place:{}, sel:null, scale:at.scale || $('#psc').value, title, topic:at.topic, lvl:at.lvl, make:at.make};
   if (location.hash !== '#practice') location.hash = '#practice'; else renderPractice();
   window.scrollTo({top:0});
 }
@@ -1831,6 +1861,7 @@ function confirmTwice(b, label) {
   confirmWait.set(b, setTimeout(() => { b.textContent = old; confirmWait.delete(b); }, 4000));
   return false;
 }
+document.addEventListener('change', e => { if (e.target.matches('[data-mkt]')) { S.mkt = e.target.value; const y = scrollY; renderShelf(); window.scrollTo(0, y); const f = document.querySelector('[data-mkt]'); if (f) f.focus({preventScroll:true}); } });
 document.addEventListener('click', async e => {
   const ch = e.target.closest('button.chip[data-chip]');
   if (ch && S.pr && !S.pr.phase) { if (Date.now() - mmJust < 300) return; const i = +ch.dataset.chip; S.pr.sel = S.pr.sel === i ? null : i; renderPractice(); const nb = document.querySelector(`button.chip[data-chip="${i}"]`); if (nb) nb.focus(); return; }
@@ -1869,17 +1900,20 @@ document.addEventListener('click', async e => {
     S.lvl = b.dataset.v; try { localStorage.setItem('cppLvl', S.lvl); } catch (err) {}
     const box = b.closest('#tlv,#plv,#tpage,#midbox'), y = scrollY;
     renderShelf(); renderTopicBox(); renderLvl();
-    if (S.view === 'topic' || S.view === 'midterm') window.scrollTo(0, y);
+    window.scrollTo(0, y);
     const f = box && box.querySelector(`[data-act=lvl][data-v="${S.lvl}"]`); if (f) f.focus({preventScroll:true});
   }
   else if (a === 'midrand') { const l = midLv(); startPractice(midRandom(), 'Мідтерм · випадковий варіант' + lvName(l), {scale:'mid'}); }
   else if (a === 'plevel') {
     const t = b.dataset.t, l = b.dataset.v; S.lvl = l; try { localStorage.setItem('cppLvl', l); } catch (err) {}
-    startPractice(t ? shuf([...genSet(tplAt(t, l).map(x => x.id), tplAt(t, l).length), ...bankAt(t, l)]).slice(0, 8) : mixSet(l, 8), (t || 'Мікс') + lvName(l), {topic:t, lvl:l});
+    runTest(t, l, Math.min((S.pr && S.pr.make) || S.cnt, maxAt(t, l)));
   }
-  else if (a === 'tquick') { const l = lvFor(S.topic); startPractice(bankAt(S.topic, l), S.topic + lvName(l), {topic:S.topic, lvl:l}); }
-  else if (a === 'gentest') { const l = lvFor(S.topic), tids = tplAt(S.topic, l).map(t => t.id); startPractice(genSet(tids, tids.length * Math.ceil(3 / tids.length)), S.topic + ' · згенерований' + lvName(l), {topic:S.topic, lvl:l}); }
-  else if (a === 'genmix') { const l = lvFor(''); startPractice(mixSet(l, 8), 'Мікс' + lvName(l), {topic:'', lvl:l}); }
+  else if (a === 'mkn') {
+    S.cnt = +b.dataset.v; const box = b.closest('#tlv,#tpage'), y = scrollY;
+    renderShelf(); renderTopicBox(); window.scrollTo(0, y);
+    const f = box && box.querySelector(`[data-act=mkn][data-v="${S.cnt}"]`); if (f) f.focus({preventScroll:true});
+  }
+  else if (a === 'mk') { const t = b.dataset.t, l = lvFor(t); runTest(t, l, cntFor(t, l)); }
   else if (a === 'gentopic') { $('#gt').value = S.topic || ''; location.hash = '#topics'; setTimeout(() => $('#gen').scrollIntoView({block:'center'}), 60); }
   else if (a === 'tdl') {
     const t = S.tests.find(x => x.id === S.test); if (!t || !S.dl) return;
@@ -1907,7 +1941,7 @@ document.addEventListener('click', async e => {
     if (src !== 'bank' && !tids.length) toast('Для цього вибору немає генератора — беру питання з банку.');
     startPractice(list, (pt || 'Усі теми') + lvName(l), {topic:pt, lvl:l});
   }
-  else if (a === 'pagain') { const P = S.pr; startPractice(P.list.map(q => q.gen ? GT.random(q.tid, new Set([q.seed])) : q), P.title, {topic:P.topic, lvl:P.lvl, scale:P.scale}); }
+  else if (a === 'pagain') { const P = S.pr; if (P.make) runTest(P.topic, P.lvl, P.make); else startPractice(P.list.map(q => q.gen ? GT.random(q.tid, new Set([q.seed])) : q), P.title, {topic:P.topic, lvl:P.lvl, scale:P.scale}); }
   else if (a === 'pmanual') { S.pr.ans = ($('#pans') || {}).value || S.pr.ans; S.pr.phase = 'manual'; renderPractice(); }
   else if (a === 'pcheck') claudeCheck();
   else if (a === 'pdnd') dndCheck();
