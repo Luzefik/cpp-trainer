@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Опитування до лаб · тренувальні варіанти</title>
+<style>
+:root { --bg:#f7f7f5; --card:#fff; --fg:#1d1d1f; --mute:#6b6b70; --line:#e2e2e0; --code:#f1f1ee; --ok:#1f7a3d; --okbg:#e6f4ea; --bad:#b3261e; --badbg:#fbe9e7; --acc:#3b5bdb; }
+@media (prefers-color-scheme: dark) { :root { --bg:#17181c; --card:#1f2026; --fg:#e8e8ea; --mute:#9a9aa3; --line:#33343c; --code:#272830; --ok:#6fcf8f; --okbg:#1d3326; --bad:#ff8a80; --badbg:#3a2220; --acc:#8ea2ff; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { padding:18px 24px 0; max-width:1240px; margin:auto; }
+h1 { font-size:20px; margin:0 0 4px; }
+.sub { color:var(--mute); font-size:13px; }
+nav { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0 0; }
+nav button { border:1px solid var(--line); background:var(--card); color:var(--fg); padding:8px 14px; border-radius:8px; cursor:pointer; font:inherit; }
+nav button.on { border-color:var(--acc); color:var(--acc); font-weight:600; }
+main { max-width:1240px; margin:auto; padding:16px 24px 60px; display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:20px; align-items:start; }
+@media (max-width: 900px) { main { grid-template-columns:1fr; } aside { position:static !important; } }
+.sheet { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px 24px; }
+.head { font-family:ui-monospace, Menlo, monospace; font-size:13px; white-space:pre-wrap; border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:6px; }
+.rules { color:var(--mute); font-size:13px; margin:6px 0 4px; }
+.q { border-top:1px solid var(--line); padding:16px 0 6px; }
+.q h3 { margin:0 0 8px; font-size:16px; display:flex; justify-content:space-between; gap:10px; }
+.q h3 .w { color:var(--mute); font-weight:400; font-size:13px; white-space:nowrap; }
+pre { background:var(--code); border-radius:8px; padding:10px 12px; overflow-x:auto; font:13px/1.45 ui-monospace, Menlo, monospace; margin:8px 0; }
+code { font:13px ui-monospace, Menlo, monospace; background:var(--code); padding:1px 4px; border-radius:4px; }
+.part { margin:10px 0; padding:8px 10px; border-left:3px solid transparent; border-radius:4px; }
+.part.ok { border-left-color:var(--ok); background:var(--okbg); }
+.part.bad { border-left-color:var(--bad); background:var(--badbg); }
+.part.wait { border-left-color:var(--acc); }
+.lbl { font-weight:700; margin-right:4px; }
+input[type=text] { font:13px ui-monospace, Menlo, monospace; padding:4px 6px; min-width:70px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
+input.wide { min-width:220px; }
+select { font:inherit; font-size:13px; padding:3px 4px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
+textarea { width:100%; min-height:54px; font:inherit; font-size:14px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); margin-top:4px; }
+.cell-ok { outline:2px solid var(--ok); }
+.cell-bad { outline:2px solid var(--bad); }
+.fix { color:var(--ok); font-size:12px; font-family:ui-monospace, Menlo, monospace; margin-left:4px; }
+table { border-collapse:collapse; margin:6px 0; font-size:14px; }
+td, th { border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:middle; }
+th { font-weight:600; background:var(--code); }
+.model { display:none; margin-top:6px; padding:8px 10px; border:1px dashed var(--acc); border-radius:6px; font-size:14px; }
+.checked .model { display:block; }
+.self { display:none; gap:6px; margin-top:6px; align-items:center; font-size:13px; }
+.checked .self { display:flex; }
+.self button, .bar button { font:inherit; font-size:13px; padding:5px 10px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+.self button.on-y { background:var(--okbg); border-color:var(--ok); }
+.self button.on-n { background:var(--badbg); border-color:var(--bad); }
+details.key { display:none; margin:6px 0 4px; font-size:14px; }
+.checked details.key { display:block; }
+details.key summary { cursor:pointer; color:var(--acc); }
+.bar { display:flex; gap:8px; margin-top:18px; flex-wrap:wrap; }
+.bar .main { background:var(--acc); color:#fff; border-color:var(--acc); }
+aside { position:sticky; top:12px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; font-size:13px; }
+aside .total { font-size:34px; font-weight:700; margin:4px 0; }
+aside .row { display:flex; justify-content:space-between; padding:4px 0; border-top:1px solid var(--line); }
+aside .note { color:var(--mute); margin-top:10px; }
+.pos { color:var(--ok); }
+.neg { color:var(--bad); }
+.pending { color:var(--acc); }
+</style>
+</head>
+<body>
+<header>
+  <div class="sub" style="margin-bottom:6px"><a href="./" style="color:var(--acc)">← до тренажера</a></div>
+  <h1>Опитування до лаб · тренувальні варіанти</h1>
+  <div class="sub">Курс «Сучасний C++», C++20. Відповіді перевірено GCC 16 і Clang 21. Розв'язуйте без компілятора, потім натисніть «Перевірити». Відповіді зберігаються лише у вашому браузері.</div>
+  <nav id="nav"></nav>
+</header>
+<main>
+  <div class="sheet" id="sheet"></div>
+  <aside id="panel"></aside>
+</main>
+<script>
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const C = s => '<pre>' + esc(s.replace(/^\n/, '').replace(/\n$/, '')) + '</pre>';
+const c = s => '<code>' + esc(s) + '</code>';
+const YN = 'так/ні';
+
+// Розмітка відповідей у html підпункту:
+// [[i:відповідь|варіант]]  — поле вводу; [[I:...]] — широке поле
+// [[s:опція1/опція2=правильна]] — випадний список
+// [[k:1,4/1,2,3,4]] — прапорці: правильний набір / усі опції
+// [[t]] — вільна відповідь; еталон у model, оцінку ставите самі
+
+const QUIZZES = [
+{
+  id: 'sm', tab: '01.01 Спецметоди', scale: 'neg', max: 2, min: -4,
+  head: 'C++        Тренувальний варіант 1\nОпитування 01.01: спеціальні методи класів   (C++20; −4…+2 бали)',
+  rules: 'Кожне питання −0.5…+0.25: усі клітинки правильні — +0.25; одна помилка — 0; правильно половина–три чверті — −0.25; менше — −0.5. Порожня клітинка — помилка.',
+  qs: [
+  { n: 1, t: 'Шість спеціальних методів', w: 0.25,
+    pre: 'Наведено вісім оголошень методів класу <code>Q</code>. Впишіть номери шести спеціальних методів (два оголошення зайві).' + C(`
+1. Q(const Q&);
+2. Q& operator=(Q&&);
+3. template <class U> Q(const U&);
+4. ~Q();
+5. Q();
+6. bool operator==(const Q&) const;
+7. Q& operator=(const Q&);
+8. Q(Q&&);`),
+    parts: [{ h: '<table><tr><td>Конструктор за замовчуванням</td><td>[[i:5]]</td><td>Деструктор</td><td>[[i:4]]</td></tr><tr><td>Конструктор копіювання</td><td>[[i:1]]</td><td>Присвоєння копіюванням</td><td>[[i:7]]</td></tr><tr><td>Конструктор переміщення</td><td>[[i:8]]</td><td>Присвоєння переміщенням</td><td>[[i:2]]</td></tr></table>' }],
+    key: 'Зайві — 3 і 6. Шаблонний конструктор ніколи не є конструктором копіювання, навіть для <code>U = Q</code>: компілятор однаково створить неявний. Перевірено: для такого класу <code>std::is_trivially_copy_constructible_v</code> — true.' },
+  { n: 2, t: 'Ініціалізація чи присвоєння?', w: 0.25,
+    pre: 'Клас <code>Q</code> має всі шість доступних спеціальних методів. Для кожної інструкції впишіть номер методу, використаного для конструювання чи присвоєння. Інструкції виконуються згори вниз, деструктори не враховуйте.<br>1 — конструктор за замовчуванням, 2 — конструктор копіювання, 3 — конструктор переміщення, 4 — присвоєння копіюванням, 5 — присвоєння переміщенням.',
+    parts: [{ h: '<table><tr><td>' + c('Q a;') + '</td><td>[[i:1]]</td></tr><tr><td>' + c('Q b = a;') + '</td><td>[[i:2]]</td></tr><tr><td>' + c('Q c{std::move(b)};') + '</td><td>[[i:3]]</td></tr><tr><td>' + c('a = c;') + '</td><td>[[i:4]]</td></tr><tr><td>' + c('Q e = Q();') + '</td><td>[[i:1]]</td></tr><tr><td>' + c('c = std::move(a);') + '</td><td>[[i:5]]</td></tr></table>' }],
+    key: 'Новий об\'єкт в оголошенні — завжди конструювання, навіть зі знаком <code>=</code>. <code>Q e = Q();</code> з C++17 — гарантоване усунення копії: лише конструктор за замовчуванням. Вивід перевірки: <code>1 2 3 4 1 5</code>.' },
+  { n: 3, t: 'Автоматичні операції над членами', w: 0.25,
+    pre: 'Клас <code>Q</code> — той самий, що в №2.' + C(`
+struct H {
+    int k;
+    Q m;
+};`),
+    parts: [
+      { l: 'А', h: 'Існує неконстантний об\'єкт <code>a</code> типу <code>H</code> з ініціалізованими членами. Номер методу (за переліком із №2), що викликається для члена <code>m</code>:<table><tr><td>' + c('H b = a;') + '</td><td>[[i:2]]</td></tr><tr><td>' + c('H c(std::move(b));') + '</td><td>[[i:3]]</td></tr><tr><td>' + c('b = std::move(c);') + '</td><td>[[i:5]]</td></tr><tr><td>' + c('c = a;') + '</td><td>[[i:4]]</td></tr></table>' },
+      { l: 'Б', h: 'Усередині функції оголошено локальні <code>H x;</code> і <code>H y{};</code> (без <code>static</code>).<table><tr><td>Член <code>x.k</code> автоматично отримує 0</td><td>[[s:' + YN + '=ні]]</td></tr><tr><td>Член <code>y.k</code> автоматично отримує 0</td><td>[[s:' + YN + '=так]]</td></tr><tr><td>Для <code>x.m</code> викликається конструктор за замовчуванням</td><td>[[s:' + YN + '=так]]</td></tr></table>' }],
+    key: 'Неявні методи <code>H</code> виконують ту саму операцію над кожним членом. <code>H x;</code> лишає <code>k</code> невизначеним (читати — UB), але конструює <code>m</code>. <code>H y{};</code> — агрегатна ініціалізація: <code>k</code> = 0. Перевірено: <code>2 3 5 4</code>, <code>y.k=0</code>.' },
+  { n: 4, t: '=default, =delete і неявно видалені методи', w: 0.25,
+    pre: C(`
+struct Key {
+    Key() = default;
+    Key(Key&&) = default;
+};
+struct Ring {
+    Key k;
+};`) + 'Об\'єкти <code>Key srcK;</code> і <code>Ring srcR;</code> уже існують. Чи синтаксично коректний кожен рядок незалежно?',
+    parts: [{ h: '<table><tr><td>' + c('Ring r1;') + '</td><td>[[s:' + YN + '=так]]</td></tr><tr><td>' + c('Key k1(srcK);') + '</td><td>[[s:' + YN + '=ні]]</td></tr><tr><td>' + c('Ring r2(std::move(srcR));') + '</td><td>[[s:' + YN + '=так]]</td></tr><tr><td>' + c('Ring r3(srcR);') + '</td><td>[[s:' + YN + '=ні]]</td></tr></table>' }],
+    key: 'Оголошене переміщення (навіть <code>= default</code>) робить неявне копіювання <code>Key</code> видаленим, а член <code>Key</code> робить некопійовним і <code>Ring</code>. Кожен рядок окремо скомпільовано GCC і Clang.' },
+  { n: 5, t: 'Неявні конструктори копіювання та переміщення', w: 0.25,
+    pre: '<code>Log</code> має доступні і копіювання, і переміщення.' + C(`
+struct A {
+    Log t;
+};
+struct B {
+    Log t;
+    B() = default;
+    B& operator=(const B&) = default;
+};
+struct C {
+    Log t;
+    C() = default;
+    C(const C&) = default;
+    C(C&&) = delete;
+};
+struct D {
+    Log t;
+    ~D() = default;
+};`) + 'Для неконстантного <code>a</code> кожного класу <code>X</code>: C — копіювання члена <code>t</code>, M — переміщення, – — рядок синтаксично некоректний.',
+    parts: [{ h: '<table><tr><th>X</th><th><code>X b(a);</code></th><th><code>X c(std::move(a));</code></th></tr>' + [['A', 'C', 'M'], ['B', 'C', 'C'], ['C', 'C', '–'], ['D', 'C', 'C']].map(([x, p, q]) => `<tr><td>${x}</td><td>[[s:C/M/–=${p}]]</td><td>[[s:C/M/–=${q}]]</td></tr>`).join('') + '</table>' }],
+    key: 'B і D: оголошене присвоєння копіюванням чи деструктор (навіть <code>= default</code>) пригнічує неявне переміщення — rvalue бере копію. C: видалене переміщення бере участь у виборі і для rvalue краще, тож рядок не компілюється. Перевірено: <code>C/M C/C C/C C/-</code>.' },
+  { n: 6, t: 'Копіювання власника ресурсу', w: 0.25,
+    pre: 'У класі немає інших оголошених методів, крім наведених.' + C(`
+struct Buffer {
+    int* items;
+    std::size_t count;
+    explicit Buffer(std::size_t n) : items(new int[n]{}), count(n) {
+    }
+    ~Buffer() {
+        delete[] items;
+    }
+};
+
+void demo() {
+    Buffer p(4);
+    Buffer q = p;
+    q.items[0] = 9;
+    std::cout << p.items[0];
+}`),
+    parts: [
+      { l: 'А', h: 'Що виведе <code>std::cout &lt;&lt; p.items[0];</code>? [[i:9]]' },
+      { l: 'Б', h: 'Що станеться, коли <code>demo()</code> завершиться?<br>1 — обидва звільнять окремі масиви; 2 — один масив звільниться двічі, UB; 3 — масив <code>q</code> звільниться, <code>p</code> — витік; 4 — не скомпілюється. [[s:1/2/3/4=2]]' }],
+    key: 'Неявне копіювання копіює адресу: <code>p.items == q.items</code>. Обидва деструктори викликають <code>delete[]</code> для однієї адреси; ASan повідомляє <code>attempting double-free</code>.' },
+  { n: 7, t: 'Переміщення ресурсу та noexcept', w: 0.25,
+    pre: C(`
+Buffer(Buffer&& rhs) noexcept : items(rhs.items), count(rhs.count) {
+    ____________________;
+    ____________________;
+}`),
+    parts: [
+      { l: 'А', h: 'Перший рядок: [[I:rhs.items = nullptr|rhs.items = 0|rhs.items = NULL]]<br>Другий рядок: [[I:rhs.count = 0]]' },
+      { l: 'Б', h: 'Навіщо <code>noexcept</code>? 1 — інакше не компілюється; 2 — <code>std::vector</code> під час перевиділення переміщує, лише якщо переміщення не кидає, інакше копіює; 3 — прискорює кожен виклик; 4 — забороняє виклик для тимчасових. [[s:1/2/3/4=2]]' }],
+    key: 'Не обнулений <code>rhs.items</code> звільнив би масив нового власника. Перевірено: вектор із двох елементів під час <code>reserve</code> з <code>noexcept</code> переміщує (<code>mm</code>), без нього копіює (<code>cc</code>).' },
+  { n: 8, t: 'Пам\'ять і об\'єкт', w: 0.25,
+    pre: '<code>p</code> вказує на сиру пам\'ять розміру <code>sizeof(T)</code>, <code>arr</code> отримано з <code>new T[2]</code>.',
+    parts: [{ h: '<table><tr><th>Вираз</th><th>Виділяє</th><th>Конструює</th><th>Знищує</th><th>Звільняє</th></tr>' + [['::operator new(sizeof(T))', '+−−−'], ['std::construct_at(p, 5)', '−+−−'], ['std::destroy_at(p)', '−−+−'], ['delete[] arr', '−−++']].map(([e, a]) => '<tr><td>' + c(e) + '</td>' + [...a].map(x => `<td>[[s:+/−=${x}]]</td>`).join('') + '</tr>').join('') + '</table>' }],
+    key: 'Функція <code>operator new</code> лише виділяє, <code>construct_at</code> лише конструює, <code>destroy_at</code> лише знищує, <code>delete[]</code> знищує всі елементи й звільняє блок. Перевірено підміненими глобальними <code>operator new/delete</code> з лічильниками.' },
+  ]
+},
+{
+  id: 'fr', tab: 'Лаба 2 · Дроби', scale: 'pos', max: 3,
+  head: 'C++        Тренувальний варіант 1\nПрактична 2: клас раціональних чисел — перевантаження операторів   (C++20; 0–3 бали)',
+  rules: 'Кожне питання — 0.5 бала (А і Б по 0.25, все або нічого). Якщо просять «чому», бал лише за відповідь разом із поясненням. Клас <code>Fraction</code>: поля <code>long num_; long den_;</code>, інваріант <code>den_ &gt; 0</code> і нескоротність, <code>normalize()</code> його відновлює; конструктор <code>Fraction(long n, long d = 1);</code> не <code>explicit</code>, якщо не сказано інакше.',
+  qs: [
+  { n: 1, t: 'Які оголошення операторів дозволені', w: 0.5,
+    pre: 'Чотири незалежні оголошення; метод — усередині <code>Fraction</code>, решта — поза класом.' + C(`
+// (1) метод
+Fraction operator%(const Fraction& rhs) const;
+// (2) вільна функція
+long operator[](const Fraction& f, int i);
+// (3) вільна функція
+bool operator<(long a, long b);
+// (4) вільна функція
+Fraction operator-(const Fraction& f);`),
+    parts: [
+      { l: 'А', h: 'Позначте всі синтаксично коректні: [[k:1,4/1,2,3,4]]' },
+      { l: 'Б', h: 'Чому некоректне (2)? [[t]]', model: '<code>operator[]</code> (як і <code>=</code>, <code>()</code>, <code>-&gt;</code>) можна оголосити лише нестатичним методом класу.' }],
+    key: '(3): хоча б один операнд має бути класом або переліком. (4): унарний мінус як вільна функція з одним параметром дозволений. Кожне оголошення окремо скомпільовано GCC і Clang.' },
+  { n: 2, t: 'Складене присвоєння', w: 0.5,
+    pre: C(`
+Fraction& Fraction::operator-=(const Fraction& rhs) {
+    num_ = num_ * rhs.den_ - rhs.num_ * den_;
+    den_ = den_ * rhs.den_;
+    normalize();
+    return ________;
+}`),
+    parts: [
+      { l: 'А', h: 'Що після <code>return</code>? [[i:*this]]' },
+      { l: 'Б', h: C(`
+Fraction a(5, 6);
+Fraction b(1, 3);
+Fraction c(1, 6);
+a -= b -= c;`) + '<code>a</code> = [[i:2/3]] &nbsp; <code>b</code> = [[i:1/6]] &nbsp;(нескоротні дроби, напр. 3/4)' }],
+    key: '<code>-=</code> правоасоціативний: спершу <code>b</code> = 1/3 − 1/6 = 1/6, потім <code>a</code> = 5/6 − 1/6 = 2/3. Вивід перевірки: <code>a=2/3 b=1/6</code>.' },
+  { n: 3, t: 'Вільний оператор через складене присвоєння', w: 0.5,
+    pre: C(`
+Fraction operator-(Fraction lhs, const Fraction& rhs) {
+    ____________________;
+    return lhs;
+}`),
+    parts: [
+      { l: 'А', h: 'Пропущена інструкція: [[I:lhs -= rhs]]' },
+      { l: 'Б', h: 'Чому <code>lhs</code> за значенням, а не як <code>const Fraction&amp;</code>? Що змінилося б із <code>Fraction&amp;</code>? [[t]]', model: '<code>lhs</code> змінюється, тож потрібна власна копія; <code>const&amp;</code> змінити не можна. З <code>Fraction&amp;</code> оператор зіпсував би лівий аргумент (<code>a - b</code> змінило б <code>a</code>), а тимчасові (<code>Fraction(3) - b</code>) не прив\'язалися б — не компілюється.' }],
+    key: 'Перевірено: з <code>Fraction&amp;</code> після <code>c = a - b</code> обидва дорівнюють 13/2; <code>Fraction(3) - b</code> GCC і Clang відхиляють.' },
+  { n: 4, t: 'Неявне перетворення й симетрія', w: 0.5,
+    pre: 'Три незалежні варіанти; <code>Fraction r(1, 2);</code> існує. (I) метод <code>Fraction operator*(const Fraction&amp; rhs) const;</code> (II) вільна <code>Fraction operator*(const Fraction&amp; a, const Fraction&amp; b);</code> (III) як (II), але конструктор <code>explicit</code>.',
+    parts: [
+      { l: 'А', h: 'Чи синтаксично коректний вираз (уся таблиця — 0.25):<table><tr><th></th><th><code>r * 4</code></th><th><code>4 * r</code></th></tr>' + [['(I)', 'так', 'ні'], ['(II)', 'так', 'так'], ['(III)', 'ні', 'ні']].map(([v, p, q]) => `<tr><td>${v}</td><td>[[s:${YN}=${p}]]</td><td>[[s:${YN}=${q}]]</td></tr>`).join('') + '</table>' },
+      { l: 'Б', h: 'Чому в (I) <code>4 * r</code> поводиться не так, як <code>r * 4</code>? [[t]]', model: 'Для методу лівий операнд — <code>*this</code>, до нього неявне перетворення не застосовується: <code>4</code> не стає <code>Fraction</code>.' }],
+    key: 'Усі шість виразів скомпільовано окремо GCC і Clang. <code>explicit</code> вимикає перетворення з обох боків.' },
+  { n: 5, t: 'Потокові оператори', w: 0.5,
+    pre: '',
+    parts: [
+      { l: 'А', h: 'Типи:<br>[[I:std::ostream&|ostream&]] <code>operator&lt;&lt;(</code>[[I:std::ostream&|ostream&]] <code>os, const Fraction&amp; f);</code><br>[[I:std::istream&|istream&]] <code>operator&gt;&gt;(</code>[[I:std::istream&|istream&]] <code>is,</code> [[I:Fraction&]] <code>f);</code>' },
+      { l: 'Б', h: 'Чому потік повертають за посиланням? Чому <code>operator&lt;&lt;</code> не може бути методом <code>Fraction</code>? [[t]]', model: 'Посилання дає ланцюжки <code>std::cout &lt;&lt; a &lt;&lt; b</code>, а потоки некопійовні. Лівий операнд — потік; метод <code>Fraction</code> мав би лівим операндом дріб (<code>f &lt;&lt; std::cout</code>).' }],
+    key: 'Функцію, що повертає <code>std::ostream</code> за значенням, GCC і Clang відхиляють (копіювання потоку видалене). Зчитування <code>3/9 5/-10</code> дає <code>1/3 -1/2</code>.' },
+  { n: 6, t: 'Унарний мінус', w: 0.5,
+    pre: 'Дано <code>const Fraction c(1, 2);</code>. Чотири незалежні оголошення методу:' + C(`
+// (1)
+Fraction operator-();
+// (2)
+Fraction operator-() const;
+// (3)
+void operator-() const;
+// (4)
+Fraction operator-(const Fraction& rhs) const;`),
+    parts: [
+      { l: 'А', h: 'З яким коректне <code>Fraction d = -c;</code>? [[s:(1)/(2)/(3)/(4)=(2)]]' },
+      { l: 'Б', h: 'Розставте дужки в <code>-x * y - z</code>. Чи може перевантаження змінити порядок? [[t]]', model: '<code>((-x) * y) - z</code>. Ні: перевантаження не змінює пріоритету, асоціативності й кількості операндів.' }],
+    key: 'Скомпілювалося лише з (2). Оператори, що друкують свої назви, вивели <code>[neg][mul][sub]</code>.' },
+  ]
+},
+{
+  id: 'opt', tab: 'Лаба 3 · my_optional', scale: 'pos', max: 5,
+  head: 'C++        Тренувальний варіант 1\nПрактична 3: my_optional — керування часом життя   (C++20; 0–5 балів)',
+  rules: 'Кожен підпункт — 0.25, все або нічого. Орієнтуйтеся на семантику <code>std::optional</code>. Поля, якщо не сказано інакше: <code>alignas(T) std::byte storage_[sizeof(T)]; bool engaged_;</code>; <code>ptr()</code> повертає <code>T*</code> на об\'єкт у буфері. Динамічне виділення контракт забороняє.',
+  qs: [
+  { n: 1, t: 'Порожній my_optional і спосіб зберігання', w: 0.5,
+    pre: '<code>T</code> не має конструктора за замовчуванням. Три незалежні фрагменти полів:' + C(`
+// (а)
+T value_;
+bool engaged_;
+
+// (б)
+union {
+    char dummy_;
+    T value_;
+};
+bool engaged_;
+
+// (в)
+T* value_ = nullptr;
+bool engaged_;`),
+    parts: [
+      { l: 'А', h: 'Який дозволяє порожню обгортку без порушення контракту? [[s:(а)/(б)/(в)=(б)]]' },
+      { l: 'Б', h: 'Чому не підходять інші два? [[t]]', model: '(а): поле конструюється разом з обгорткою — потрібен <code>T()</code>, якого немає, і в «порожній» обгортці живе <code>T</code>. (в): потрібне <code>new T</code>, а динамічне виділення заборонене.' }],
+    key: 'Член об\'єднання не конструюється автоматично; <code>T</code> створюють placement new. Модель з об\'єднанням і <code>T</code> без <code>T()</code> компілюється обома компіляторами.' },
+  { n: 2, t: 'reset() і деструктор', w: 0.5,
+    pre: C(`
+void reset() noexcept {
+    if (________) {
+        ____________________;
+        engaged_ = ________;
+    }
+}`),
+    parts: [
+      { l: 'А', h: 'Умова: [[I:engaged_|this->engaged_|has_value()]]<br>Дія: [[I:std::destroy_at(ptr())|destroy_at(ptr())|ptr()->~T()|std::destroy_at(this->ptr())]]<br>Значення: [[i:false]]' },
+      { l: 'Б', h: 'Чому деструктор <code>my_optional&lt;std::string&gt;</code> не можна лишити неявним (<code>= default</code>)? [[t]]', model: 'Неявний деструктор знищує лише масив байтів і <code>bool</code>. Про <code>T</code>, створений у буфері placement new, він не знає: деструктор <code>T</code> не викличеться, буфер рядка витече.' }],
+    key: 'Перевірено: з неявним деструктором після виходу з області лишається 1 живий <code>T</code>, з <code>reset()</code> — 0.' },
+  { n: 3, t: 'emplace() і виключення', w: 1.0,
+    pre: C(`
+template <class... Args>
+T& emplace(Args&&... args) {
+    engaged_ = false;                                                       // (1)
+    ::new (static_cast<void*>(storage_)) T(std::forward<Args>(args)...);    // (2)
+    engaged_ = true;                                                        // (3)
+    return *ptr();
+}`),
+    parts: [
+      { l: 'А', h: 'На якому кроці знищується попередній <code>T</code>? [[s:(1)/(2)/(3)/ні на якому=ні на якому]]' },
+      { l: 'Б', h: 'Значення <code>engaged_</code>, якщо конструктор кинув на кроці (2): [[s:true/false=false]]' },
+      { l: 'В', h: 'Що з ресурсами попереднього <code>T</code>? Чому? [[t]]', model: 'Витік: крок (1) лише змінює прапорець, деструктор старого <code>T</code> не викликається, і (2) конструює новий об\'єкт поверх старого.' },
+      { l: 'Г', h: 'Мінімальна зміна: [[t]]', model: 'Замінити крок (1) на <code>reset();</code>.' }],
+    key: 'Перевірено: після двох <code>emplace</code> живих <code>T</code> 2 замість 1; після виключення прапорець 0.' },
+  { n: 4, t: 'Переміщення та самоприсвоєння', w: 1.0,
+    pre: '',
+    parts: [
+      { l: 'А', h: '<code>dst = std::move(src);</code> — дія над <code>T</code> у <code>dst</code> і чи має <code>src</code> значення після (уся таблиця — 0.25):<table><tr><th>dst</th><th>src</th><th>Дія над T у dst</th><th>src.has_value()</th></tr>' + [['порожній', 'порожній', 'без дій', 'ні'], ['порожній', 'має значення', 'конструювання переміщенням', 'так'], ['має значення', 'порожній', 'знищення', 'ні'], ['має значення', 'має значення', 'присвоєння переміщенням', 'так']].map(([d, s, a, h]) => `<tr><td>${d}</td><td>${s}</td><td>[[s:без дій/конструювання копіюванням/конструювання переміщенням/знищення/присвоєння копіюванням/присвоєння переміщенням=${a}]]</td><td>[[s:${YN}=${h}]]</td></tr>`).join('') + '</table>' },
+      { l: 'Б', h: C(`
+std::optional<std::string> a = "hello";
+auto b = std::move(a);`) + '<code>a.has_value()</code> = [[s:true/false=true]] Чому? [[t]]', model: 'Переміщення <code>optional</code> переміщує значення, але не робить джерело порожнім: у <code>a</code> лишається рядок у дійсному, але невизначеному стані.' },
+      { l: 'В', h: C(`
+my_optional& operator=(const my_optional& rhs) {
+    reset();
+    if (rhs.engaged_) {
+        ::new (static_cast<void*>(storage_)) T(*rhs.ptr());
+        engaged_ = true;
+    }
+    return *this;
+}`) + 'Що матиме <code>a</code> (було 7) після <code>a = a;</code>? [[s:7/порожній/невизначене значення=порожній]]' },
+      { l: 'Г', h: 'Виправлення для В: [[t]]', model: 'На початку <code>if (this == &amp;rhs) { return *this; }</code>, або розібрати чотири стани й для «обидва мають значення» викликати <code>*ptr() = *rhs.ptr();</code>.' }],
+    key: 'Перевірено: у таблиці <code>src.has_value()</code> — 0101; для Б <code>a.has_value()=1</code>; для В <code>has_value=0</code> (без UB: прапорець той самий).' },
+  { n: 5, t: 'Доступ до значення', w: 0.5,
+    pre: '',
+    parts: [
+      { l: 'А', h: '[[I:const T&|T const&]] <code>operator*() const&amp;;</code><br>[[I:T*]] <code>operator-&gt;();</code>' },
+      { l: 'Б', h: C(`
+std::optional<int> o = 0;
+int r = o ? *o + 5 : o.value_or(9);`) + '<code>r</code> = [[i:5]] &nbsp; Чи обчислюється <code>o.value_or(9)</code>? [[s:' + YN + '=ні]]' }],
+    key: '<code>o ?</code> перевіряє наявність значення, а не саме значення; <code>?:</code> обчислює одну гілку. Вивід перевірки: <code>r=5</code>.' },
+  { n: 6, t: 'swap() і цілісність об\'єктів', w: 0.5,
+    pre: '',
+    parts: [
+      { l: 'А', h: '<code>a</code> містить <code>Tr(4)</code>, <code>b</code> порожній. Після <code>a.swap(b);</code> &nbsp; <code>a</code>: [[s:порожній/Tr(4)=порожній]] &nbsp; <code>b</code>: [[s:порожній/Tr(4)=Tr(4)]] &nbsp; викликів конструктора переміщення <code>Tr</code>: [[i:1]]' },
+      { l: 'Б', h: 'Чи можна для <code>T = std::string</code> обміняти буфери побайтово (<code>memcpy</code>)? [[s:' + YN + '=ні]] Чому? [[t]]', model: '<code>std::string</code> не тривіально копійовний: <code>memcpy</code> не починає й не завершує час життя, а в libstdc++ короткий рядок тримає вказівник на власний внутрішній буфер — після обміну він вказував би в чужий об\'єкт.' }],
+    key: 'Під час <code>swap</code> надруковано рівно один <code>[move]</code>. У libstdc++ <code>s.data()</code> короткого рядка лежить усередині самого <code>s</code>.' },
+  { n: 7, t: 'Порівняння і and_then()', w: 0.5,
+    pre: C(`
+std::optional<int> c;
+std::optional<int> d = 0;`),
+    parts: [
+      { l: 'А', h: '<code>c == d</code>: [[s:true/false=false]] &nbsp; <code>c &lt; d</code>: [[s:true/false=true]] &nbsp; Чому? [[t]]', model: 'Порожній не дорівнює непорожньому (навіть з 0) і менший за будь-який непорожній.' },
+      { l: 'Б', h: 'Семантика <code>std::optional::and_then</code> (C++23).' + C(`
+int calls = 0;
+auto f = [&calls](int x) -> std::optional<int> {
+    ++calls;
+    if (x > 10) {
+        return std::nullopt;
+    }
+    return x * 3;
+};
+std::optional<int> e = 4;
+auto r = e.and_then(f).and_then(f).and_then(f);`) + 'Викликів <code>f</code>: [[i:2]] &nbsp; <code>r</code>: [[s:порожній/12/36/108=порожній]]' }],
+    key: '<code>f(4)</code> = 12, <code>f(12)</code> → <code>nullopt</code>; третій <code>and_then</code> на порожньому не викликає <code>f</code>. Вивід: <code>calls=2 has_value=0</code> (GCC, -std=c++23).' },
+  { n: 8, t: 'Низькорівневі засоби', w: 0.5,
+    pre: '',
+    parts: [
+      { l: 'А', h: 'x86-64 Linux. <code>sizeof(my_optional&lt;double&gt;)</code> = [[i:16]] &nbsp; <code>sizeof(my_optional&lt;char&gt;)</code> = [[i:2]]' },
+      { l: 'Б', h: 'Чи створює <code>std::launder(reinterpret_cast&lt;T*&gt;(storage_))</code> об\'єкт <code>T</code>? [[s:' + YN + '=ні]] Що робить вираз? [[t]]', model: 'Об\'єкт створює лише placement new / <code>construct_at</code>. <code>launder</code> повертає придатний вказівник на об\'єкт, що вже живе за цією адресою.' }],
+    key: 'Вирівнювання класу для <code>double</code> — 8: 8 + 1 → 16. Вивід перевірки: <code>sizeof double=16 char=2</code>.' },
+  ]
+},
+{
+  id: 'vec', tab: 'Лаба 4 · my_vector', scale: 'pos', max: 5,
+  head: 'C++        Тренувальний варіант 1\nПрактична 4: my_vector — пам\'ять, реалокація та ітератори   (C++20; 0–5 балів)',
+  rules: 'Кожен підпункт — 0.25, все або нічого. Якщо не зазначено іншого, семантика <code>std::vector</code>. Умови прикладів мають перевагу над подробицями реалізації.',
+  qs: [
+  { n: 1, t: 'Інваріанти й живі елементи', w: 0.5,
+    pre: 'Поля: <code>T* data_; std::size_t size_; std::size_t capacity_;</code>. <code>T</code> не має конструктора за замовчуванням. Зараз <code>size_ == 3</code>, <code>capacity_ == 8</code>.',
+    parts: [
+      { l: 'А', h: 'Скільки живих об\'єктів <code>T</code> у сховищі? [[i:3]]' },
+      { l: 'Б', h: 'Чому <code>reserve(8)</code> не можна реалізувати як <code>data_ = new T[8];</code>? Дві причини. [[t]]', model: '(1) <code>new T[8]</code> викликає <code>T()</code>, якого немає. (2) Навіть із <code>T()</code> з\'явилося б 8 живих об\'єктів, а резерв — сира пам\'ять: <code>push_back</code> мав би присвоювати, а деструкторів було б більше, ніж елементів.' }],
+    key: '<code>reserve</code> лише виділяє пам\'ять (<code>::operator new</code> чи <code>allocator::allocate</code>), об\'єкти з\'являються під час <code>push_back</code>/<code>emplace_back</code>.' },
+  { n: 2, t: 'Розмір, резерв і знищення', w: 0.5,
+    pre: '<code>T</code> має <code>T()</code> і <code>T(int)</code>; виключень немає.' + C(`
+std::vector<T> v;
+v.reserve(10);
+v.emplace_back(1);
+v.emplace_back(2);
+v.emplace_back(3);
+v.emplace_back(4);
+v.resize(6);
+v.resize(2);
+v.erase(v.begin());`),
+    parts: [
+      { l: 'А', h: '<code>size()</code> після <code>resize(6)</code>: [[i:6]] &nbsp; після <code>erase</code>: [[i:1]]' },
+      { l: 'Б', h: 'Скільки <code>T</code> знищили <code>resize(2)</code> і <code>erase</code> разом? [[i:5]] &nbsp; <code>capacity()</code> наприкінці: [[i:10]]' }],
+    key: '<code>resize(2)</code> знищує 4, <code>erase</code> присвоює й знищує останній — ще 1. Місткість не зменшується. Вивід: <code>after erase=1 destroyed=5 capacity=10</code>.' },
+  { n: 3, t: 'Реалокація та відкат за виключення', w: 1.0,
+    pre: 'У векторі 5 живих <code>T</code>, <code>size() == capacity() == 5</code>. Викликано <code>reserve(20)</code>. Переміщення <code>T</code> не <code>noexcept</code>, копіювання доступне. Під час перенесення третій об\'єкт кидає; два перші вже сконструйовані.',
+    parts: [
+      { l: 'А', h: 'Як переносяться елементи? [[s:копіюванням/переміщенням=копіюванням]] Чому? [[t]]', model: 'Переміщення може кинути посередині, а переміщені оригінали вже не відновити; <code>std::move_if_noexcept</code> обирає копію.' },
+      { l: 'Б', h: 'Що знищити під час відкату? [[t]]', model: '2 об\'єкти, уже сконструйовані в новому буфері.' },
+      { l: 'В', h: 'Яку пам\'ять звільнити, яку залишити? [[t]]', model: 'Звільнити новий буфер; старий не чіпати — у ньому оригінали.' },
+      { l: 'Г', h: '<code>size()</code> = [[i:5]] &nbsp; <code>capacity()</code> = [[i:5]] &nbsp; гарантія: [[s:базова/строга/без виключень=строга]]' }],
+    key: 'Перевірено: <code>copies=2 moves=0 constructed=2 destroyed=2 size=5 cap same=1 same buffer=1</code>.' },
+  { n: 4, t: 'push_back власного елемента', w: 1.0,
+    pre: C(`
+void push_back(const T& value) {
+    if (size_ == capacity_) {
+        reallocate(2 * capacity_);                           // (1)
+    }
+    ::new (static_cast<void*>(data_ + size_)) T(value);      // (2)
+    ++size_;
+}`) + '<code>reallocate</code> переносить елементи в новий буфер, знищує старі об\'єкти й звільняє старий буфер.',
+    parts: [
+      { l: 'А', h: '<code>std::vector&lt;std::string&gt; w{"aa", "bb", "cc"};</code> (місткість 3), потім <code>w.push_back(w[0]);</code>. Вміст <code>w</code> (через пробіл): [[I:aa bb cc aa]]' },
+      { l: 'Б', h: '<code>my_vector&lt;std::string&gt; v</code> містить "aa", "bb", <code>size_ == capacity_ == 2</code>; <code>v.push_back(v[0]);</code>. На що посилається <code>value</code> на кроці (2)? [[t]]', model: 'На <code>data_[0]</code> старого буфера — об\'єкт уже знищено, пам\'ять звільнено на кроці (1).' },
+      { l: 'В', h: 'Чому це небезпечно? [[t]]', model: 'Копіювання читає знищений об\'єкт у звільненій пам\'яті — невизначена поведінка (ASan: heap-use-after-free).' },
+      { l: 'Г', h: 'Безпечна реалізація: [[t]]', model: 'Спершу сконструювати новий елемент у новому буфері з <code>value</code>, потім переносити старі; або на початку <code>T tmp(value);</code> і конструювати з <code>tmp</code>.' }],
+    key: '<code>std::vector</code> дає <code>aa bb cc aa</code>; наївна модель під ASan — <code>heap-use-after-free</code>.' },
+  { n: 5, t: 'Конструктор переміщення, що не змінює джерело', w: 0.5,
+    pre: C(`
+my_vector(my_vector&& rhs) noexcept
+    : data_(rhs.data_), size_(rhs.size_), capacity_(rhs.capacity_) {
+}
+
+{
+    my_vector<int> a;
+    a.push_back(1);
+    my_vector<int> b(std::move(a));
+}`),
+    parts: [
+      { l: 'А', h: 'Що станеться наприкінці блоку? [[t]]', model: '<code>a</code> і <code>b</code> вказують на один буфер; обидва деструктори знищать і звільнять його — подвійне звільнення, UB.' },
+      { l: 'Б', h: '<code>rhs.data_</code> = [[i:nullptr|0|null]] &nbsp; <code>rhs.size_</code> = [[i:0]] &nbsp; <code>rhs.capacity_</code> = [[i:0]]' }],
+    key: 'Без обнулення ASan: <code>attempting double-free</code>.' },
+  { n: 6, t: 'insert і erase', w: 0.5,
+    pre: C(`
+std::vector<int> v{10, 20, 30, 40};
+auto it = v.erase(v.begin() + 1);
+it = v.insert(it + 1, 7);`),
+    parts: [
+      { l: 'А', h: '<code>*it</code> після <code>erase</code>: [[i:30]] &nbsp; вміст <code>v</code> наприкінці: [[I:10 30 7 40]] &nbsp; <code>*it</code> наприкінці: [[i:7]]' },
+      { l: 'Б', h: '<code>my_vector::erase</code> видаляє один елемент із середини вектора з 4 елементів: зсуває хвіст присвоєннями і зменшує <code>size_</code>. Скільки деструкторів і для якого об\'єкта? [[t]]', model: 'Один — для останнього елемента, з якого вміст уже переміщено присвоєнням. Видаленому елементу присвоюють наступний, його не знищують.' }],
+    key: 'Вивід: <code>after erase *it=30 after insert *it=7 v=10 30 7 40</code>; erase одного з 4 <code>T</code> — рівно 1 деструктор.' },
+  { n: 7, t: 'Дійсність ітераторів', w: 0.5,
+    pre: C(`
+std::vector<int> v;
+v.reserve(8);
+v.push_back(1);
+v.push_back(2);
+v.push_back(3);
+auto first = v.begin();
+auto mid = v.begin() + 2;
+auto past = v.end();
+v.insert(v.begin() + 1, 9);`),
+    parts: [
+      { l: 'А', h: 'Дійсні після <code>insert</code>? <code>first</code>: [[s:' + YN + '=так]] &nbsp; <code>mid</code>: [[s:' + YN + '=ні]]' },
+      { l: 'Б', h: 'Чи дійсний <code>past</code>? [[s:' + YN + '=ні]] Чому? [[t]]', model: 'Без реалокації дійсні лише ітератори до місця вставки; <code>end()</code> зсувається.' }],
+    key: 'У режимі <code>-D_GLIBCXX_DEBUG</code>: <code>*first</code> → 1; <code>*mid</code> і порівняння з <code>past</code> — «singular iterator».' },
+  { n: 8, t: 'Сумісність зі STL', w: 0.5,
+    pre: C(`
+std::copy(src.begin(), src.end(), std::back_inserter(mv));`),
+    parts: [
+      { l: 'А', h: 'Які два члени потрібні в <code>my_vector</code>? [[t]]', model: 'Метод <code>push_back(const T&amp;)</code> (бажано й <code>push_back(T&amp;&amp;)</code>) і тип-член <code>value_type</code>.' },
+      { l: 'Б', h: 'Чому тестів <code>my_vector&lt;int&gt;</code> мало? Що має вміти тестовий тип? [[t]]', model: '<code>int</code> не виявить забутих чи подвійних деструкторів і зайвих копій. Потрібен тип-лічильник живих об\'єктів (наприкінці 0), копій і переміщень, який уміє кинути на N-му копіюванні.' }],
+    key: 'Без <code>value_type</code> GCC і Clang видають помилку в <code>back_insert_iterator</code>; з ним <code>std::copy</code> дає <code>size=3</code>.' },
+  ]
+}];
+
+// ---------- рушій ----------
+const STORE = 'cpp-lab-quizzes-2026-12-21';
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { saved = {}; }
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) {} };
+const norm = s => String(s).toLowerCase().replace(/[’ʼ`]/g, '').replace(/[−–—]/g, '-').replace(/[\s;"'«»{}(),]/g, '');
+let cur = QUIZZES[0].id;
+if (QUIZZES.some(q => q.id === location.hash.slice(1))) cur = location.hash.slice(1);
+
+function renderPart(qz, q, p, pi) {
+  let k = 0;
+  const pid = `${qz.id}-${q.n}-${pi}`;
+  const html = p.h.replace(/\[\[(\w)(?::([^\]]*))?\]\]/g, (m, t, arg) => {
+    const id = `${pid}-${k++}`;
+    const v = saved[id];
+    if (t === 'i' || t === 'I') return `<input type="text" data-id="${id}" data-a="${esc(arg)}" class="${t === 'I' ? 'wide' : ''}" value="${v ? esc(v) : ''}" autocomplete="off" spellcheck="false">`;
+    if (t === 's') {
+      const [opts, ans] = arg.split('=');
+      return `<select data-id="${id}" data-a="${esc(ans)}"><option value=""></option>${opts.split('/').map(o => `<option${v === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    }
+    if (t === 'k') {
+      const [ans, all] = arg.split('/');
+      const sel = v ? v.split(',') : [];
+      return `<span data-id="${id}" data-a="${ans}" class="chk">${all.split(',').map(o => `<label style="margin-right:10px"><input type="checkbox" value="${o}"${sel.includes(o) ? ' checked' : ''}> (${o})</label>`).join('')}</span>`;
+    }
+    if (t === 't') return `<textarea data-id="${id}" data-self="1" placeholder="Ваша відповідь">${v ? esc(v) : ''}</textarea>`;
+    return m;
+  });
+  const self = /\[\[t\]\]/.test(p.h);
+  return `<div class="part" data-pid="${pid}" data-self="${self ? 1 : 0}">${p.l ? `<span class="lbl">${p.l}.</span>` : ''}${html}${self ? `<div class="model"><b>Еталон:</b> ${p.model}</div><div class="self">Ваша відповідь збігається з еталоном за суттю? <button data-mark="y">Так</button><button data-mark="n">Ні</button></div>` : ''}</div>`;
+}
+
+function render() {
+  const qz = QUIZZES.find(x => x.id === cur);
+  document.getElementById('nav').innerHTML = QUIZZES.map(x => `<button data-tab="${x.id}" class="${x.id === cur ? 'on' : ''}">${x.tab}</button>`).join('');
+  document.getElementById('sheet').innerHTML = `<div class="head">${esc(qz.head)}</div><div class="rules">${qz.rules}</div>` +
+    qz.qs.map(q => `<section class="q" data-n="${q.n}"><h3><span>${q.n}. ${q.t}</span><span class="w">${qz.scale === 'neg' ? '−0.5…+0.25' : '[' + q.w + ' бала]'}</span></h3>${q.pre}${q.parts.map((p, i) => renderPart(qz, q, p, i)).join('')}<details class="key"><summary>Пояснення з ключа</summary><p>${q.key}</p></details></section>`).join('') +
+    `<div class="bar"><button class="main" id="check">Перевірити</button><button id="reset">Очистити відповіді</button></div>`;
+  if (saved['checked-' + cur]) check(false);
+  else panel(null);
+}
+
+function partState(el) {
+  const fields = [...el.querySelectorAll('[data-a]')];
+  let ok = 0;
+  for (const f of fields) {
+    let good;
+    if (f.classList.contains('chk')) {
+      const got = [...f.querySelectorAll('input:checked')].map(x => x.value).sort().join(',');
+      good = got === f.dataset.a.split(',').sort().join(',');
+    } else if (f.tagName === 'SELECT') {
+      good = f.value === f.dataset.a;
+    } else {
+      good = f.dataset.a.split('|').some(a => norm(a) === norm(f.value)) && f.value.trim() !== '';
+    }
+    f.classList.toggle('cell-ok', good);
+    f.classList.toggle('cell-bad', !good);
+    const fix = f.nextElementSibling && f.nextElementSibling.classList.contains('fix') ? f.nextElementSibling : null;
+    if (fix) fix.remove();
+    if (!good) {
+      const shown = f.classList.contains('chk') ? f.dataset.a.split(',').map(x => '(' + x + ')').join(' і ') : f.dataset.a.split('|')[0];
+      f.insertAdjacentHTML('afterend', `<span class="fix">→ ${esc(shown)}</span>`);
+    }
+    if (good) ok++;
+  }
+  return { ok, total: fields.length };
+}
+
+function check(scroll) {
+  const qz = QUIZZES.find(x => x.id === cur);
+  saved['checked-' + cur] = 1;
+  save();
+  const sheet = document.getElementById('sheet');
+  sheet.classList.add('checked');
+  const res = [];
+  for (const sec of sheet.querySelectorAll('section.q')) {
+    const q = qz.qs.find(x => x.n === +sec.dataset.n);
+    let cells = 0, cellsOk = 0, score = 0, waiting = false;
+    const parts = [...sec.querySelectorAll('.part')];
+    for (const el of parts) {
+      const st = partState(el);
+      cells += st.total;
+      cellsOk += st.ok;
+      const autoOk = st.ok === st.total;
+      let ok = autoOk;
+      if (el.dataset.self === '1') {
+        const m = saved['mark-' + el.dataset.pid];
+        el.querySelectorAll('.self button').forEach(b => { b.className = m === b.dataset.mark ? 'on-' + m : ''; });
+        if (!m) waiting = true;
+        ok = autoOk && m === 'y';
+      }
+      el.classList.remove('ok', 'bad', 'wait');
+      el.classList.add(el.dataset.self === '1' && !saved['mark-' + el.dataset.pid] ? 'wait' : ok ? 'ok' : 'bad');
+      if (qz.scale === 'pos' && ok) score += q.w / parts.length;
+    }
+    if (qz.scale === 'neg') {
+      const bad = cells - cellsOk;
+      score = bad === 0 ? 0.25 : bad === 1 ? 0 : cellsOk / cells >= 0.5 ? -0.25 : -0.5;
+    }
+    res.push({ n: q.n, t: q.t, score, max: qz.scale === 'neg' ? 0.25 : q.w, waiting });
+  }
+  panel(res);
+  if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function panel(res) {
+  const qz = QUIZZES.find(x => x.id === cur);
+  const el = document.getElementById('panel');
+  if (!res) {
+    el.innerHTML = `<div>${qz.tab}</div><div class="total">—</div><div class="note">${qz.scale === 'neg' ? 'Шкала −4…+2' : 'Шкала 0…' + qz.max}. Відповідайте на бланку зліва й натисніть «Перевірити».</div>`;
+    return;
+  }
+  const total = res.reduce((s, r) => s + r.score, 0);
+  const waiting = res.some(r => r.waiting);
+  const f = x => (x > 0 ? '+' : '') + x.toFixed(2);
+  const pct = total / qz.max;
+  let advice = '';
+  if (!waiting) advice = pct >= 0.8 ? 'Понад 80 %: можна брати складніший варіант (рівень 3).' : pct < 0.4 ? 'Менше 40 %: спершу повторіть теорію за ключем, потім пройдіть ще раз.' : 'Повторіть питання з червоними рамками за ключем.';
+  el.innerHTML = `<div>${qz.tab} · тренувальний варіант 1</div><div class="total ${total > 0 ? 'pos' : total < 0 ? 'neg' : ''}">${f(total)} <span style="font-size:15px;font-weight:400;color:var(--mute)">/ +${qz.max.toFixed(2)}</span></div>` +
+    res.map(r => `<div class="row"><span>№${r.n}. ${r.t}</span><span class="${r.waiting ? 'pending' : r.score > 0 ? 'pos' : r.score < 0 ? 'neg' : ''}">${r.waiting ? '…' : f(r.score)} / ${r.max}</span></div>`).join('') +
+    `<div class="note">${waiting ? 'Для відповідей «чому» порівняйте свою з еталоном і натисніть «Так» або «Ні» — тоді бал порахується.' : advice}</div>`;
+}
+
+document.addEventListener('input', e => {
+  const t = e.target.closest('[data-id]');
+  if (!t) return;
+  saved[t.dataset.id] = t.classList.contains('chk') ? [...t.querySelectorAll('input:checked')].map(x => x.value).join(',') : t.value;
+  save();
+});
+document.addEventListener('change', e => {
+  const t = e.target.closest('[data-id]');
+  if (!t) return;
+  saved[t.dataset.id] = t.classList.contains('chk') ? [...t.querySelectorAll('input:checked')].map(x => x.value).join(',') : t.value;
+  save();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.tab) { cur = b.dataset.tab; location.hash = cur; render(); window.scrollTo(0, 0); }
+  else if (b.id === 'check') check(true);
+  else if (b.id === 'reset') {
+    if (!confirm('Очистити всі відповіді цього опитування?')) return;
+    for (const k of Object.keys(saved)) if (k.startsWith(cur + '-') || k === 'checked-' + cur || k.startsWith('mark-' + cur + '-')) delete saved[k];
+    save();
+    document.getElementById('sheet').classList.remove('checked');
+    render();
+  } else if (b.dataset.mark) {
+    const part = b.closest('.part');
+    saved['mark-' + part.dataset.pid] = b.dataset.mark;
+    save();
+    check(false);
+  }
+});
+render();
+</script>
+</body>
+</html>

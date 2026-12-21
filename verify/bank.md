@@ -17635,3 +17635,2103 @@ err|Fixed a{};\nFixed b{};\na = b;
 **Типова помилка:** робити всі незмінні поля `const`, «бо так безпечніше».
 --- sources
 [Лекція 29, «Неявно генеровані методи і переміщення»], [Лекція 13, «Неявно створювані методи класів»], https://en.cppreference.com/w/cpp/language/move_constructor, https://en.cppreference.com/w/cpp/container/vector/erase
+
+=== q236
+topic: Класи та час життя
+lecture: 13
+level: 2
+kind: Опитування 01.01 · №1 шість спеціальних методів
+root: 27
+weight: 0.25
+--- code
+#include <iostream>
+#include <type_traits>
+struct Q {
+    Q() = default;
+    template <class U>
+    Q(const U&) {
+        std::cout << 'T';
+    }
+};
+int main() {
+    Q a;
+    Q b(a);
+    (void)b;
+    std::cout << std::is_trivially_copy_constructible_v<Q> << '\n';
+}
+--- expect
+1
+--- prompt
+Наведено вісім оголошень методів класу `Q`. Впишіть номери шести спеціальних методів (два оголошення зайві): конструктор за замовчуванням, конструктор копіювання, конструктор переміщення, деструктор, присвоєння копіюванням, присвоєння переміщенням.
+
+```cpp
+1. Q(const Q&);
+2. Q& operator=(Q&&);
+3. template <class U> Q(const U&);
+4. ~Q();
+5. Q();
+6. bool operator==(const Q&) const;
+7. Q& operator=(const Q&);
+8. Q(Q&&);
+```
+--- answer
+За замовчуванням — 5; копіювання — 1; переміщення — 8; деструктор — 4; присвоєння копіюванням — 7; присвоєння переміщенням — 2. Зайві — 3 і 6.
+--- explain
+**Чому.** Конструктор копіювання — це **нешаблонний** конструктор, перший параметр якого `Q&` або `const Q&`. Шаблон `template <class U> Q(const U&)` ним не є навіть для `U = Q`, тож компілятор однаково створить неявний конструктор копіювання.
+
+**Перевірено:** у класі лише з шаблонним конструктором `Q b(a);` нічого не друкує, бо обрано неявний конструктор копіювання. `std::is_trivially_copy_constructible_v<Q>` — `1`.
+
+**Типова помилка:** записати 3 як конструктор копіювання.
+--- sources
+[Лекція 13, «Неявно створювані методи класів»], https://en.cppreference.com/w/cpp/language/copy_constructor
+
+=== q237
+topic: Класи та час життя
+lecture: 13, 11
+level: 2
+kind: Опитування 01.01 · №2 ініціалізація чи присвоєння
+root: 5
+weight: 0.25
+--- code
+#include <iostream>
+#include <utility>
+struct Q {
+    Q() {
+        std::cout << 1;
+    }
+    Q(const Q&) {
+        std::cout << 2;
+    }
+    Q(Q&&) {
+        std::cout << 3;
+    }
+    Q& operator=(const Q&) {
+        std::cout << 4;
+        return *this;
+    }
+    Q& operator=(Q&&) {
+        std::cout << 5;
+        return *this;
+    }
+};
+int main() {
+    Q a;
+    std::cout << ' ';
+    Q b = a;
+    std::cout << ' ';
+    Q c{std::move(b)};
+    std::cout << ' ';
+    a = c;
+    std::cout << ' ';
+    Q e = Q();
+    std::cout << ' ';
+    c = std::move(a);
+    std::cout << '\n';
+}
+--- expect
+1 2 3 4 1 5
+--- prompt
+Клас `Q` має всі шість доступних спеціальних методів. Для кожної інструкції впишіть номер спеціального методу, використаного для конструювання чи присвоєння. Інструкції виконуються згори вниз. Деструктори не враховуйте.
+
+1 — конструктор за замовчуванням; 2 — конструктор копіювання; 3 — конструктор переміщення; 4 — присвоєння копіюванням; 5 — присвоєння переміщенням.
+
+```cpp
+Q a;                    // [ ]
+Q b = a;                // [ ]
+Q c{std::move(b)};      // [ ]
+a = c;                  // [ ]
+Q e = Q();              // [ ]
+c = std::move(a);       // [ ]
+```
+--- answer
+1, 2, 3, 4, 1, 5.
+--- explain
+**Чому.** Якщо в рядку оголошується новий об'єкт, це конструювання, навіть зі знаком `=`. Присвоєння буває лише для об'єкта, який уже існує. `Q e = Q();` з C++17 — гарантоване усунення копії: тимчасовий об'єкт не створюється, `e` одразу конструюється за замовчуванням. Тому 1, а не 3.
+
+**Перевірено:** вивід програми, де кожен метод друкує свій номер: `1 2 3 4 1 5`.
+
+**Типова помилка:** у `Q b = a;` бачити присвоєння (4); у `Q e = Q();` писати 3.
+--- sources
+[Лекція 13, «Неявно створювані методи класів»], [Лекція 11, «Створення об’єкту»], https://en.cppreference.com/w/cpp/language/copy_elision
+
+=== q238
+topic: Класи та час життя
+lecture: 13, 28
+level: 2
+kind: Опитування 01.01 · №3 автоматичні операції над членами
+root: 23
+weight: 0.25
+--- code
+#include <iostream>
+#include <utility>
+struct Q {
+    Q() {
+        std::cout << 1;
+    }
+    Q(const Q&) {
+        std::cout << 2;
+    }
+    Q(Q&&) {
+        std::cout << 3;
+    }
+    Q& operator=(const Q&) {
+        std::cout << 4;
+        return *this;
+    }
+    Q& operator=(Q&&) {
+        std::cout << 5;
+        return *this;
+    }
+};
+struct H {
+    int k;
+    Q m;
+};
+int main() {
+    H a{};
+    std::cout << '|';
+    H b = a;
+    std::cout << ' ';
+    H c(std::move(b));
+    std::cout << ' ';
+    b = std::move(c);
+    std::cout << ' ';
+    c = a;
+    std::cout << '|';
+    H y{};
+    std::cout << ' ' << y.k << '\n';
+}
+--- expect
+1|2 3 5 4|1 0
+--- prompt
+Клас `Q` має всі шість доступних спеціальних методів; номери методів: 1 — конструктор за замовчуванням, 2 — конструктор копіювання, 3 — конструктор переміщення, 4 — присвоєння копіюванням, 5 — присвоєння переміщенням.
+
+```cpp
+struct H {
+    int k;
+    Q m;
+};
+```
+
+**А.** Існує неконстантний об'єкт `a` типу `H` з ініціалізованими членами. Для кожного рядка впишіть номер методу, який викликається для члена `m`.
+
+```cpp
+H b = a;               // [ ]
+H c(std::move(b));     // [ ]
+b = std::move(c);      // [ ]
+c = a;                 // [ ]
+```
+
+**Б.** Усередині функції оголошено локальні об'єкти (без `static`): `H x;` і `H y{};`. Позначте так/ні: (1) член `x.k` автоматично отримує 0; (2) член `y.k` автоматично отримує 0; (3) для `x.m` викликається конструктор за замовчуванням.
+--- answer
+А: 2, 3, 5, 4. Б: ні, так, так.
+--- explain
+**Чому (А).** У `H` немає оголошених спеціальних методів, тому всі шість неявні. Кожен із них виконує ту саму операцію над кожним членом: неявне копіювання `H` копіює `m`, неявне переміщення переміщує `m` і так далі.
+
+**Чому (Б).** `H x;` — ініціалізація за замовчуванням: `int k` лишається з невизначеним значенням, а для `m` викликається `Q()`. `H y{};` — агрегатна ініціалізація порожнім списком: `k` отримує 0, `m` конструюється за замовчуванням. Читати `x.k` — невизначена поведінка, тому програма його не читає.
+
+**Перевірено:** вивід `1|2 3 5 4|1 0`.
+
+**Типова помилка:** вважати, що `k` обнуляється в обох випадках, або що в `H x;` член `m` не конструюється.
+--- sources
+[Лекція 13, «Неявно створювані методи класів»], [Лекція 28, «Види ініціалізації – шпаргалка»], https://en.cppreference.com/w/cpp/language/default_initialization, https://en.cppreference.com/w/cpp/language/aggregate_initialization
+
+=== q239
+topic: Класи та час життя
+lecture: 29
+level: 2
+kind: Опитування 01.01 · №4 =default, =delete і видалені методи
+root: 27
+weight: 0.25
+--- code
+#include <iostream>
+#include <utility>
+struct Key {
+    Key() = default;
+    Key(Key&&) = default;
+};
+struct Ring {
+    Key k;
+};
+int main() {
+    Ring srcR;
+    Ring r1;
+    Ring r2(std::move(srcR));
+    (void)r1;
+    (void)r2;
+    std::cout << "ok\n";
+}
+--- expect
+ok
+--- cases
+ok|Ring r1;
+err|Key srcK;\nKey k1(srcK);
+ok|Ring srcR;\nRing r2(std::move(srcR));
+err|Ring srcR;\nRing r3(srcR);
+--- prompt
+```cpp
+struct Key {
+    Key() = default;
+    Key(Key&&) = default;
+};
+struct Ring {
+    Key k;
+};
+```
+
+Об'єкти `Key srcK;` і `Ring srcR;` уже існують. Чи синтаксично коректний кожен рядок незалежно (так/ні)?
+
+```cpp
+Ring r1;                       // [ ]
+Key k1(srcK);                  // [ ]
+Ring r2(std::move(srcR));      // [ ]
+Ring r3(srcR);                 // [ ]
+```
+--- answer
+так, ні, так, ні.
+--- explain
+**Чому.** Оголошений користувачем конструктор переміщення (навіть `= default`) робить неявний конструктор копіювання `Key` **видаленим**. `Ring` містить член `Key`, тому і його неявне копіювання видалене. Неявне переміщення `Ring` є, бо `Key` можна перемістити. `Key() = default` дає конструктор за замовчуванням, тож `Ring r1;` коректне.
+
+**Перевірено:** кожен рядок окремо — GCC і Clang відхиляють `k1` і `r3`, приймають `r1` і `r2`.
+
+**Типова помилка:** вважати, що `= default` у переміщенні нічого не змінює для копіювання.
+--- sources
+[Лекція 29, «Неявно генеровані методи і переміщення»], https://en.cppreference.com/w/cpp/language/copy_constructor
+
+=== q240
+topic: Класи та час життя
+lecture: 29, 13
+level: 2
+kind: Опитування 01.01 · №5 неявні копіювання й переміщення
+root: 27
+weight: 0.25
+--- code
+#include <iostream>
+#include <utility>
+struct Log {
+    Log() = default;
+    Log(const Log&) {
+        std::cout << 'C';
+    }
+    Log(Log&&) noexcept {
+        std::cout << 'M';
+    }
+    Log& operator=(const Log&) = default;
+    Log& operator=(Log&&) = default;
+};
+struct A {
+    Log t;
+};
+struct B {
+    Log t;
+    B() = default;
+    B& operator=(const B&) = default;
+};
+struct C {
+    Log t;
+    C() = default;
+    C(const C&) = default;
+    C(C&&) = delete;
+};
+struct D {
+    Log t;
+    ~D() = default;
+};
+template <class X>
+void run() {
+    X a;
+    X b(a);
+    std::cout << '/';
+    X c(std::move(a));
+    std::cout << ' ';
+}
+int main() {
+    run<A>();
+    run<B>();
+    run<D>();
+    C a;
+    C b(a);
+    (void)b;
+    std::cout << '\n';
+}
+--- expect
+C/M C/C C/C C
+--- cases
+err|C a;\nC c(std::move(a));
+ok|C a;\nC b(a);
+--- prompt
+`Log` — клас, у якого є і доступне копіювання, і доступне переміщення.
+
+```cpp
+struct A {
+    Log t;
+};
+struct B {
+    Log t;
+    B() = default;
+    B& operator=(const B&) = default;
+};
+struct C {
+    Log t;
+    C() = default;
+    C(const C&) = default;
+    C(C&&) = delete;
+};
+struct D {
+    Log t;
+    ~D() = default;
+};
+```
+
+Для неконстантного об'єкта `a` кожного класу `X` вкажіть, що робить рядок для члена `t`: **C** — копіювання, **M** — переміщення, **–** — рядок синтаксично некоректний.
+
+| `X` | `X b(a);` | `X c(std::move(a));` |
+|---|---|---|
+| `A` | | |
+| `B` | | |
+| `C` | | |
+| `D` | | |
+--- answer
+A: C, M; B: C, C; C: C, –; D: C, C.
+--- explain
+**Чому.**
+- `A`: нічого не оголошено — є обидва неявні методи.
+- `B`: оголошене присвоєння копіюванням пригнічує неявне переміщення; rvalue приймає `B(const B&)` — копія.
+- `C`: видалений конструктор переміщення **бере участь** у виборі перевантаження і для rvalue кращий. Він видалений, тому рядок некоректний; «відкату» до копії немає.
+- `D`: оголошений деструктор, навіть `= default`, теж пригнічує неявне переміщення — копія.
+
+**Перевірено:** вивід `C/M C/C C/C C`; рядок `C c(std::move(a));` GCC і Clang відхиляють.
+
+**Типова помилка:** «для `C` буде копія» або «для `D` буде переміщення, бо деструктор `= default`».
+--- sources
+[Лекція 29, «Неявно генеровані методи і переміщення»], [Лекція 13, «Правило трьох/правило п’яти/правило нуля»], https://en.cppreference.com/w/cpp/language/move_constructor
+
+=== q241
+topic: Класи та час життя
+lecture: 13
+level: 2
+kind: Опитування 01.01 · №6 копіювання власника ресурсу
+root: 28
+weight: 0.25
+--- code
+#include <cstddef>
+#include <iostream>
+struct Buffer {
+    int* items;
+    std::size_t count;
+    explicit Buffer(std::size_t n) : items(new int[n]{}), count(n) {
+    }
+    ~Buffer() {
+        delete[] items;
+    }
+};
+int main() {
+    Buffer p(4);
+    Buffer q = p;
+    q.items[0] = 9;
+    std::cout << p.items[0] << ' ' << (p.items == q.items) << '\n';
+    q.items = nullptr;
+}
+--- expect
+9 1
+--- prompt
+У класі немає інших оголошених методів, крім наведених.
+
+```cpp
+struct Buffer {
+    int* items;
+    std::size_t count;
+    explicit Buffer(std::size_t n) : items(new int[n]{}), count(n) {
+    }
+    ~Buffer() {
+        delete[] items;
+    }
+};
+
+void demo() {
+    Buffer p(4);
+    Buffer q = p;
+    q.items[0] = 9;
+    std::cout << p.items[0];
+}
+```
+
+**А.** Яке значення виведе `std::cout << p.items[0];`?
+
+**Б.** Що станеться, коли `demo()` завершиться? Оберіть одне: 1 — обидва об'єкти коректно звільнять свої окремі масиви; 2 — один і той самий масив буде звільнено двічі, невизначена поведінка; 3 — масив `q` звільниться, а масив `p` залишиться витоком; 4 — програма не скомпілюється, бо копіювання вказівника заборонене.
+--- answer
+А: 9. Б: 2 — подвійне звільнення, невизначена поведінка.
+--- explain
+**Чому.** Неявний конструктор копіювання копіює поля по одному. `items` — вказівник, тому копіюється **адреса**: `p.items == q.items`, і запис через `q` видно через `p`. Наприкінці `demo()` обидва деструктори викликають `delete[]` для однієї адреси.
+
+**Перевірено:** вивід `9 1` (значення й рівність адрес; у програмі перед виходом `q.items` обнулено). Без обнулення ASan повідомляє `attempting double-free`.
+
+**Типова помилка:** «кожен об'єкт має власний масив» — так було б лише з власним конструктором копіювання (правило трьох).
+--- sources
+[Лекція 13, «Правило трьох/правило п’яти/правило нуля»], https://en.cppreference.com/w/cpp/language/copy_constructor
+
+=== q242
+topic: Класи та час життя
+lecture: 29, 18
+level: 2
+kind: Опитування 01.01 · №7 переміщення ресурсу та noexcept
+root: 28
+weight: 0.25
+--- code
+#include <cstddef>
+#include <iostream>
+#include <utility>
+#include <vector>
+struct Buffer {
+    int* items;
+    std::size_t count;
+    explicit Buffer(std::size_t n) : items(new int[n]{}), count(n) {
+    }
+    Buffer(Buffer&& rhs) noexcept : items(rhs.items), count(rhs.count) {
+        rhs.items = nullptr;
+        rhs.count = 0;
+    }
+    ~Buffer() {
+        delete[] items;
+    }
+};
+template <bool NX>
+struct E {
+    E() = default;
+    E(const E&) {
+        std::cout << 'c';
+    }
+    E(E&&) noexcept(NX) {
+        std::cout << 'm';
+    }
+};
+int main() {
+    Buffer a(3);
+    Buffer b(std::move(a));
+    std::cout << (a.items == nullptr) << a.count << b.count << ' ';
+    {
+        std::vector<E<true>> v(2);
+        v.reserve(10);
+    }
+    std::cout << ' ';
+    {
+        std::vector<E<false>> v(2);
+        v.reserve(10);
+    }
+    std::cout << '\n';
+}
+--- expect
+103 mm cc
+--- prompt
+```cpp
+Buffer(Buffer&& rhs) noexcept : items(rhs.items), count(rhs.count) {
+    ____________________;
+    ____________________;
+}
+```
+
+`Buffer` — клас із попереднього питання: поля `int* items; std::size_t count;`, деструктор викликає `delete[] items`.
+
+**А.** Допишіть два рядки конструктора переміщення.
+
+**Б.** Навіщо конструктору переміщення `noexcept`? Оберіть одне: 1 — без `noexcept` конструктор переміщення не компілюється; 2 — `std::vector` під час перевиділення переміщує елементи, лише якщо переміщення не кидає, інакше копіює; 3 — `noexcept` вимикає перевірки під час виконання і тому прискорює кожен виклик; 4 — `noexcept` забороняє викликати конструктор для тимчасових об'єктів.
+--- answer
+А: rhs.items = nullptr; rhs.count = 0;. Б: 2.
+--- explain
+**Чому.** Після переміщення джерело ще буде знищене. Якщо не обнулити `rhs.items`, його деструктор звільнить масив, яким тепер володіє новий об'єкт. `delete[] nullptr` нічого не робить.
+
+`std::vector` під час перевиділення використовує `std::move_if_noexcept`. Якщо переміщення може кинути, а копіювання доступне, вектор **копіює**: так у разі виключення старий буфер лишається цілим (строга гарантія).
+
+**Перевірено:** після переміщення `a.items == nullptr`, `a.count == 0`, `b.count == 3`. Вектор із двох елементів під час `reserve(10)`: з `noexcept` — `mm`, без нього — `cc`.
+
+**Типова помилка:** у Б обрати 1 або 3.
+--- sources
+[Лекція 29, «Реалізація переміщення»], [Лекція 18, «Рекомендації по використанню noexcept»], https://en.cppreference.com/w/cpp/utility/move_if_noexcept
+
+=== q243
+topic: Класи та час життя
+lecture: 5
+level: 2
+kind: Опитування 01.01 · №8 пам'ять і об'єкт
+root: 28
+weight: 0.25
+--- code
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <new>
+static int allocs = 0;
+static int frees = 0;
+void* operator new(std::size_t n) {
+    ++allocs;
+    if (void* p = std::malloc(n)) {
+        return p;
+    }
+    throw std::bad_alloc{};
+}
+void operator delete(void* p) noexcept {
+    ++frees;
+    std::free(p);
+}
+void operator delete(void* p, std::size_t) noexcept {
+    ++frees;
+    std::free(p);
+}
+void* operator new[](std::size_t n) {
+    ++allocs;
+    if (void* p = std::malloc(n)) {
+        return p;
+    }
+    throw std::bad_alloc{};
+}
+void operator delete[](void* p) noexcept {
+    ++frees;
+    std::free(p);
+}
+void operator delete[](void* p, std::size_t) noexcept {
+    ++frees;
+    std::free(p);
+}
+struct T {
+    int v;
+    T() : v(0) {
+        std::cout << '+';
+    }
+    explicit T(int x) : v(x) {
+        std::cout << '+';
+    }
+    ~T() {
+        std::cout << '-';
+    }
+};
+void report(int a0, int f0) {
+    std::cout << '[' << allocs - a0 << frees - f0 << "] ";
+}
+int main() {
+    int a0 = allocs;
+    int f0 = frees;
+    void* raw = ::operator new(sizeof(T));
+    report(a0, f0);
+    a0 = allocs;
+    f0 = frees;
+    T* p = std::construct_at(static_cast<T*>(raw), 5);
+    report(a0, f0);
+    a0 = allocs;
+    f0 = frees;
+    std::destroy_at(p);
+    report(a0, f0);
+    ::operator delete(raw);
+    T* arr = new T[2];
+    a0 = allocs;
+    f0 = frees;
+    delete[] arr;
+    report(a0, f0);
+    std::cout << '\n';
+}
+--- expect
+[10] +[00] -[00] ++--[01]
+--- prompt
+`p` вказує на сиру пам'ять розміру `sizeof(T)`, `arr` отримано з `new T[2]`. Для кожного виразу позначте **+** або **−** у чотирьох колонках: виділяє пам'ять / конструює об'єкт / знищує об'єкт / звільняє пам'ять.
+
+| Вираз | Виділяє | Конструює | Знищує | Звільняє |
+|---|---|---|---|---|
+| `::operator new(sizeof(T))` | | | | |
+| `std::construct_at(p, 5)` | | | | |
+| `std::destroy_at(p)` | | | | |
+| `delete[] arr` | | | | |
+--- answer
+::operator new: + − − −; construct_at: − + − −; destroy_at: − − + −; delete[]: − − + +.
+--- explain
+**Чому.** Функція `operator new` лише виділяє сиру пам'ять, а **вираз** `new T` ще й конструює. `construct_at` — це placement new: конструює в готовій пам'яті. `destroy_at` викликає лише деструктор. `delete[]` викликає деструктори всіх елементів і потім звільняє блок.
+
+**Перевірено:** з підміненими глобальними `operator new` / `operator delete` (у квадратних дужках — кількість виділень і звільнень): `[10] +[00] -[00] ++--[01]`.
+
+**Типова помилка:** вважати, що `destroy_at` звільняє пам'ять або `::operator new` конструює об'єкт.
+--- sources
+[Лекція 05, «Вираз new та оператор new»], [Лекція 05, «placement new»], https://en.cppreference.com/w/cpp/memory/construct_at, https://en.cppreference.com/w/cpp/memory/destroy_at
+
+=== q244
+topic: Лаба 2: раціональні числа
+lecture: 13
+level: 2
+kind: Опитування лаби 2 · №1 які оголошення дозволені
+root: 29
+weight: 0.5
+--- code
+#include <iostream>
+struct Fraction {
+    long num_;
+    long den_;
+    Fraction operator%(const Fraction& rhs) const {
+        return Fraction{num_ % rhs.num_, den_};
+    }
+};
+Fraction operator-(const Fraction& f) {
+    return Fraction{-f.num_, f.den_};
+}
+int main() {
+    Fraction a{7, 1};
+    Fraction b{3, 1};
+    Fraction c = -(a % b);
+    std::cout << c.num_ << '\n';
+}
+--- expect
+-1
+--- cases
+err|@long operator[](const Fraction& f, int i);
+err|@bool operator<(long a, long b);
+--- prompt
+У класі `Fraction` поля `long num_; long den_;`. Розгляньте чотири незалежні оголошення. Метод оголошено всередині `Fraction`, решту — поза класом.
+
+```cpp
+// (1) метод
+Fraction operator%(const Fraction& rhs) const;
+// (2) вільна функція
+long operator[](const Fraction& f, int i);
+// (3) вільна функція
+bool operator<(long a, long b);
+// (4) вільна функція
+Fraction operator-(const Fraction& f);
+```
+
+**А.** Які з оголошень синтаксично коректні?
+
+**Б.** Чому некоректне (2)?
+--- answer
+А: (1) і (4). Б: operator[] можна оголосити лише нестатичним методом класу.
+--- explain
+**Чому.**
+- (1) — бінарний оператор-метод: лівий операнд — `*this`, тому явний параметр **один**.
+- (2) — `=`, `[]`, `()` і `->` можуть бути лише методами.
+- (3) — хоча б один операнд має бути класом або переліком; для двох `long` оператор уже вбудований.
+- (4) — унарний мінус як вільна функція з одним параметром дозволений.
+
+**Перевірено:** (1) і (4) компілюються й працюють (`-(7 % 3)` → `-1`); (2) і (3) GCC і Clang відхиляють.
+
+**Типова помилка:** вважати (4) бінарним мінусом, якому «бракує параметра».
+--- sources
+[Лекція 13, «Вимоги до перевантажених операторів»], [Лекція 13, «Перевантаження бінарних операторів»], https://en.cppreference.com/w/cpp/language/operators
+
+=== q245
+topic: Лаба 2: раціональні числа
+lecture: 13, 11
+level: 2
+kind: Опитування лаби 2 · №2 складене присвоєння
+root: 30
+weight: 0.5
+--- code
+#include <iostream>
+#include <numeric>
+class Fraction {
+    long num_;
+    long den_;
+    void normalize() {
+        if (den_ < 0) {
+            num_ = -num_;
+            den_ = -den_;
+        }
+        long g = std::gcd(num_, den_);
+        if (g != 0) {
+            num_ /= g;
+            den_ /= g;
+        }
+    }
+public:
+    Fraction(long n, long d = 1) : num_(n), den_(d) {
+        normalize();
+    }
+    Fraction& operator-=(const Fraction& rhs) {
+        num_ = num_ * rhs.den_ - rhs.num_ * den_;
+        den_ = den_ * rhs.den_;
+        normalize();
+        return *this;
+    }
+    friend std::ostream& operator<<(std::ostream& os, const Fraction& f) {
+        return os << f.num_ << '/' << f.den_;
+    }
+};
+int main() {
+    Fraction a(5, 6);
+    Fraction b(1, 3);
+    Fraction c(1, 6);
+    a -= b -= c;
+    std::cout << a << ' ' << b << '\n';
+}
+--- expect
+2/3 1/6
+--- prompt
+```cpp
+Fraction& Fraction::operator-=(const Fraction& rhs) {
+    num_ = num_ * rhs.den_ - rhs.num_ * den_;
+    den_ = den_ * rhs.den_;
+    normalize();
+    return ________;
+}
+```
+
+`normalize()` скорочує дріб і робить знаменник додатним.
+
+**А.** Що має стояти після `return`?
+
+**Б.** Чому дорівнюють `a` і `b` після виконання?
+
+```cpp
+Fraction a(5, 6);
+Fraction b(1, 3);
+Fraction c(1, 6);
+a -= b -= c;
+```
+--- answer
+А: *this. Б: a = 2/3, b = 1/6.
+--- explain
+**Чому.** `-=` правоасоціативний: `a -= (b -= c)`. Спершу `b` = 1/3 − 1/6 = 1/6, і вираз повертає посилання на вже змінене `b`. Потім `a` = 5/6 − 1/6 = 4/6, а після `normalize()` — 2/3.
+
+**Перевірено:** вивід `2/3 1/6`.
+
+**Типова помилка:** обчислювати зліва направо (`a` = 5/6 − 1/3 = 1/2) або забути, що `b` теж змінюється.
+--- sources
+[Лекція 13, «Перевантаження бінарних операторів»], [Лекція 11, «Повернення посилання на себе»], https://en.cppreference.com/w/cpp/language/operator_assignment
+
+=== q246
+topic: Лаба 2: раціональні числа
+lecture: 13
+level: 2
+kind: Опитування лаби 2 · №3 вільний оператор через складене присвоєння
+root: 31
+weight: 0.5
+--- code
+#include <iostream>
+struct Fraction {
+    long n;
+    long d;
+    Fraction(long a, long b = 1) : n(a), d(b) {
+    }
+    Fraction& operator-=(const Fraction& r) {
+        n = n * r.d - r.n * d;
+        d *= r.d;
+        return *this;
+    }
+};
+Fraction by_value(Fraction lhs, const Fraction& rhs) {
+    lhs -= rhs;
+    return lhs;
+}
+Fraction by_ref(Fraction& lhs, const Fraction& rhs) {
+    lhs -= rhs;
+    return lhs;
+}
+int main() {
+    Fraction a(7);
+    Fraction b(1, 2);
+    Fraction c = by_value(a, b);
+    std::cout << a.n << '/' << a.d << ' ' << c.n << '/' << c.d << ' ';
+    Fraction e = by_ref(a, b);
+    std::cout << a.n << '/' << a.d << ' ' << e.n << '/' << e.d << '\n';
+}
+--- expect
+7/1 13/2 13/2 13/2
+--- cases
+err|Fraction b(1, 2);\nFraction e = by_ref(Fraction(3), b);
+ok|Fraction b(1, 2);\nFraction e = by_value(Fraction(3), b);
+--- prompt
+```cpp
+Fraction operator-(Fraction lhs, const Fraction& rhs) {
+    ____________________;
+    return lhs;
+}
+```
+
+У класі вже є `Fraction& operator-=(const Fraction& rhs);`.
+
+**А.** Допишіть пропущену інструкцію.
+
+**Б.** Чому `lhs` передано за значенням, а не як `const Fraction&`? Що змінилося б, якби передати його як `Fraction&`?
+--- answer
+А: lhs -= rhs;. Б: lhs змінюється, тому потрібна власна копія, а const& змінити не можна; з Fraction& оператор змінив би лівий аргумент того, хто викликає (a - b зіпсував би a), а тимчасові (Fraction(3) - b) не скомпілювалися б.
+--- explain
+**Чому.** Копія, створена при передаванні за значенням, і є результатом: її змінюють і повертають. Під час повернення вона переміщується, а не копіюється.
+
+**Перевірено:** версія за значенням лишає `a = 7/1`, версія з `Fraction&` змінює `a` на `13/2`: вивід `7/1 13/2 13/2 13/2`. Виклик з тимчасовим `Fraction(3)` для версії з `Fraction&` GCC і Clang відхиляють.
+
+**Типова помилка:** у Б сказати лише «щоб не змінити оригінал» без пояснення, чому `const&` не підходить.
+--- sources
+[Лекція 13, «Реалізація та використання додавання»], https://en.cppreference.com/w/cpp/language/operators
+
+=== q247
+topic: Лаба 2: раціональні числа
+lecture: 13
+level: 2
+kind: Опитування лаби 2 · №4 неявне перетворення й симетрія
+root: 32
+weight: 0.5
+--- code
+#include <iostream>
+struct F2 {
+    long n;
+    F2(long a, long b = 1) : n(a) {
+        (void)b;
+    }
+};
+F2 operator*(const F2& a, const F2& b) {
+    return F2(a.n * b.n);
+}
+int main() {
+    F2 r(3);
+    std::cout << (r * 4).n << ' ' << (4 * r).n << '\n';
+}
+--- expect
+12 12
+--- cases
+ok|@struct F1 {\n    F1(long a, long b = 1) {}\n    F1 operator*(const F1& rhs) const { return *this; }\n};\nvoid g1() {\n    F1 r(1, 2);\n    F1 t = r * 4;\n}
+err|@struct F1 {\n    F1(long a, long b = 1) {}\n    F1 operator*(const F1& rhs) const { return *this; }\n};\nvoid g1() {\n    F1 r(1, 2);\n    F1 t = 4 * r;\n}
+ok|F2 r(1, 2);\nF2 t = 4 * r;
+err|@struct F3 {\n    explicit F3(long a, long b = 1) {}\n};\nF3 operator*(const F3& a, const F3& b) { return a; }\nvoid g3() {\n    F3 r(1, 2);\n    F3 t = r * 4;\n}
+err|@struct F3 {\n    explicit F3(long a, long b = 1) {}\n};\nF3 operator*(const F3& a, const F3& b) { return a; }\nvoid g3() {\n    F3 r(1, 2);\n    F3 t = 4 * r;\n}
+--- prompt
+Конструктор `Fraction(long n, long d = 1);`. Розгляньте три незалежні варіанти класу; `Fraction r(1, 2);` уже існує.
+
+- (I) метод `Fraction operator*(const Fraction& rhs) const;`
+- (II) вільна функція `Fraction operator*(const Fraction& a, const Fraction& b);`
+- (III) як (II), але конструктор `Fraction` оголошено `explicit`.
+
+**А.** Чи синтаксично коректний вираз (так/ні)?
+
+| Варіант | `r * 4` | `4 * r` |
+|---|---|---|
+| (I) | | |
+| (II) | | |
+| (III) | | |
+
+**Б.** Чому у варіанті (I) `4 * r` поводиться не так, як `r * 4`?
+--- answer
+А: (I) так / ні; (II) так / так; (III) ні / ні. Б: для методу лівий операнд — *this, і до нього неявне перетворення не застосовується: 4 не стає Fraction.
+--- explain
+**Чому.** У вільної функції обидва операнди — звичайні параметри, тож `4 → Fraction(4)` працює з обох боків. `explicit` забороняє неявне перетворення взагалі: у (III) обидва вирази некоректні.
+
+**Перевірено:** усі шість виразів скомпільовано окремо GCC і Clang; для варіанта (II) вивід `12 12`.
+
+**Типова помилка:** у (III) вважати `r * 4` коректним.
+--- sources
+[Лекція 13, «Перевантаження бінарних операторів»], [Лекція 13, «explicit-конструктори»], https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines (C.161)
+
+=== q248
+topic: Лаба 2: раціональні числа
+lecture: 13, 19
+level: 2
+kind: Опитування лаби 2 · №5 потокові оператори
+root: 33
+weight: 0.5
+--- code
+#include <iostream>
+#include <numeric>
+#include <sstream>
+class Fraction {
+    long num_;
+    long den_;
+public:
+    Fraction(long n, long d = 1) : num_(n), den_(d) {
+        if (den_ < 0) {
+            num_ = -num_;
+            den_ = -den_;
+        }
+        long g = std::gcd(num_, den_);
+        if (g != 0) {
+            num_ /= g;
+            den_ /= g;
+        }
+    }
+    friend std::ostream& operator<<(std::ostream& os, const Fraction& f) {
+        return os << f.num_ << '/' << f.den_;
+    }
+    friend std::istream& operator>>(std::istream& is, Fraction& f) {
+        long n = 0;
+        long d = 1;
+        char slash = 0;
+        if (is >> n >> slash >> d) {
+            f = Fraction(n, d);
+        }
+        return is;
+    }
+};
+int main() {
+    std::istringstream in("3/9 5/-10");
+    Fraction p(0);
+    Fraction q(0);
+    in >> p >> q;
+    std::cout << p << ' ' << q << '\n';
+}
+--- expect
+1/3 -1/2
+--- cases
+err|@std::ostream copy_stream(std::ostream& os) {\n    return os;\n}
+--- prompt
+**А.** Заповніть типи:
+
+```cpp
+[        ] operator<<([        ] os, const Fraction& f);
+[        ] operator>>([        ] is, [        ] f);
+```
+
+**Б.** Чому ці оператори повертають потік за посиланням, а не за значенням? Чому `operator<<` не можна зробити методом `Fraction`?
+--- answer
+А: std::ostream&, std::ostream&; std::istream&, std::istream&, Fraction&. Б: посилання дає ланцюжки std::cout << a << b, а потоки некопійовні; лівий операнд << — потік, а метод Fraction мав би лівим операндом дріб (f << std::cout).
+--- explain
+**Чому.** Оператор, що має змінити дріб (`>>`), бере його неконстантним посиланням. Потік повертають тим самим посиланням, щоб наступний `<<` чи `>>` працював з тим самим потоком.
+
+**Перевірено:** функцію, що повертає `std::ostream` за значенням, GCC і Clang відхиляють (копіювальний конструктор потоку видалений). Зчитування `3/9 5/-10` дає `1/3 -1/2`.
+
+**Типова помилка:** у `>>` писати `const Fraction&`, хоча оператор має змінити дріб.
+--- sources
+[Лекція 13, «Оператори вводу-виводу — 1»], [Лекція 13, «Оператори вводу-виводу — 2»], https://en.cppreference.com/w/cpp/language/operators
+
+=== q249
+topic: Лаба 2: раціональні числа
+lecture: 13
+level: 2
+kind: Опитування лаби 2 · №6 унарний мінус і пріоритет
+root: 34
+weight: 0.5
+--- code
+#include <iostream>
+struct Fraction {
+    long n;
+    long d;
+    Fraction(long a, long b = 1) : n(a), d(b) {
+    }
+    Fraction operator-() const {
+        std::cout << "[neg]";
+        return Fraction(-n, d);
+    }
+};
+Fraction operator*(const Fraction& a, const Fraction& b) {
+    std::cout << "[mul]";
+    return Fraction(a.n * b.n, a.d * b.d);
+}
+Fraction operator-(const Fraction& a, const Fraction& b) {
+    std::cout << "[sub]";
+    return Fraction(a.n * b.d - b.n * a.d, a.d * b.d);
+}
+int main() {
+    Fraction x(2, 3);
+    Fraction y(1, 4);
+    Fraction z(1, 2);
+    Fraction r = -x * y - z;
+    std::cout << ' ' << r.n << '/' << r.d << '\n';
+}
+--- expect
+[neg][mul][sub] -16/24
+--- cases
+err|@struct G1 {\n    G1(long a, long b = 1) {}\n    G1 operator-();\n};\nvoid g1() {\n    const G1 c(1, 2);\n    G1 d = -c;\n}
+ok|@struct G2 {\n    G2(long a, long b = 1) {}\n    G2 operator-() const;\n};\nvoid g2() {\n    const G2 c(1, 2);\n    G2 d = -c;\n}
+err|@struct G3 {\n    G3(long a, long b = 1) {}\n    void operator-() const;\n};\nvoid g3() {\n    const G3 c(1, 2);\n    G3 d = -c;\n}
+err|@struct G4 {\n    G4(long a, long b = 1) {}\n    G4 operator-(const G4& rhs) const;\n};\nvoid g4() {\n    const G4 c(1, 2);\n    G4 d = -c;\n}
+--- prompt
+Дано `const Fraction c(1, 2);`. Розгляньте чотири незалежні оголошення методу `Fraction`:
+
+```cpp
+// (1)
+Fraction operator-();
+// (2)
+Fraction operator-() const;
+// (3)
+void operator-() const;
+// (4)
+Fraction operator-(const Fraction& rhs) const;
+```
+
+**А.** З яким оголошенням синтаксично коректне `Fraction d = -c;`?
+
+**Б.** Розставте дужки, що показують порядок обчислення `-x * y - z` для дробів. Чи може перевантаження змінити цей порядок?
+--- answer
+А: (2). Б: ((-x) * y) - z; ні — перевантаження не змінює пріоритету, асоціативності й кількості операндів.
+--- explain
+**Чому.** Для `const` об'єкта можна викликати лише `const`-метод, тому (1) не підходить. (3) повертає `void`, а з `void` не ініціалізувати `Fraction`. (4) — бінарний мінус, для `-c` він не годиться. Унарний мінус має вищий пріоритет за `*`, а `*` — вищий за бінарний `-`.
+
+**Перевірено:** скомпілювалося лише з (2). Оператори, що друкують свої назви, вивели `[neg][mul][sub]`; результат −16/24 (тут без скорочення), тобто −2/3.
+
+**Типова помилка:** у А обрати (1), бо «унарний оператор не має параметрів».
+--- sources
+[Лекція 13, «Перевантаження унарних операторів»], [Лекція 13, «Вимоги до перевантажених операторів»], https://en.cppreference.com/w/cpp/language/operator_precedence
+
+=== q250
+topic: my_optional (лаби 3–4)
+lecture: 5
+level: 2
+kind: Опитування лаби 3 · №1 порожня обгортка і спосіб зберігання
+root: 38
+weight: 0.5
+--- code
+#include <iostream>
+#include <new>
+struct NoDef {
+    explicit NoDef(int x) : v(x) {
+    }
+    int v;
+};
+template <class T>
+struct UnionOpt {
+    union {
+        char dummy_;
+        T value_;
+    };
+    bool engaged_;
+    UnionOpt() : dummy_(), engaged_(false) {
+    }
+    ~UnionOpt() {
+        if (engaged_) {
+            value_.~T();
+        }
+    }
+};
+int main() {
+    UnionOpt<NoDef> u;
+    std::cout << u.engaged_ << ' ';
+    ::new (static_cast<void*>(&u.value_)) NoDef(4);
+    u.engaged_ = true;
+    std::cout << u.value_.v << '\n';
+}
+--- expect
+0 4
+--- cases
+err|@struct OptA {\n    NoDef value_;\n    bool engaged_;\n};\nOptA oa;
+ok|UnionOpt<NoDef> u;
+--- prompt
+`T` не має конструктора за замовчуванням. Контракт `my_optional` забороняє динамічне виділення пам'яті. Розгляньте три незалежні фрагменти полів:
+
+```cpp
+// (а)
+T value_;
+bool engaged_;
+
+// (б)
+union {
+    char dummy_;
+    T value_;
+};
+bool engaged_;
+
+// (в)
+T* value_ = nullptr;
+bool engaged_;
+```
+
+**А.** Який фрагмент дозволяє створити порожню обгортку, не порушуючи контракту?
+
+**Б.** Чому не підходять два інші?
+--- answer
+А: (б). Б: (а) — поле T value_ конструюється разом з обгорткою, тож потрібен T(), якого немає, і «порожня» обгортка все одно містить живий T; (в) — щоб зберегти значення, треба new T, а динамічне виділення контракт забороняє.
+--- explain
+**Чому.** Член об'єднання не конструюється автоматично: активний `dummy_`, а `T` створюють placement new лише тоді, коли з'являється значення. Так зроблено і в реалізаціях `std::optional`. Для нетривіального `T` клас з об'єднанням мусить мати власні конструктор і деструктор.
+
+**Перевірено:** модель з об'єднанням для `T` без `T()` компілюється; порожня обгортка має `engaged_ = 0`, після placement new значення 4. Структуру з полем `NoDef value_` без ініціалізатора GCC і Clang не можуть створити.
+
+**Типова помилка:** вважати, що підходить лише байтовий буфер, і відкинути (б).
+--- sources
+[Лекція 05, «Вираз new та оператор new»], https://en.cppreference.com/w/cpp/language/union, https://en.cppreference.com/w/cpp/language/new#Placement_new
+
+=== q251
+topic: my_optional (лаби 3–4)
+lecture: 5
+level: 2
+kind: Опитування лаби 3 · №2 reset() і деструктор
+root: 28
+weight: 0.5
+--- code
+#include <cstddef>
+#include <iostream>
+#include <memory>
+#include <new>
+static int alive = 0;
+struct Tr {
+    explicit Tr(int) {
+        ++alive;
+    }
+    ~Tr() {
+        --alive;
+    }
+};
+template <class T, bool CallReset>
+class my_optional {
+    alignas(T) std::byte storage_[sizeof(T)];
+    bool engaged_ = false;
+    T* ptr() {
+        return std::launder(reinterpret_cast<T*>(storage_));
+    }
+public:
+    my_optional() = default;
+    ~my_optional() {
+        if constexpr (CallReset) {
+            reset();
+        }
+    }
+    void reset() noexcept {
+        if (engaged_) {
+            std::destroy_at(ptr());
+            engaged_ = false;
+        }
+    }
+    void emplace(int x) {
+        reset();
+        ::new (static_cast<void*>(storage_)) T(x);
+        engaged_ = true;
+    }
+};
+int main() {
+    {
+        my_optional<Tr, false> o;
+        o.emplace(1);
+    }
+    std::cout << alive << ' ';
+    alive = 0;
+    {
+        my_optional<Tr, true> o;
+        o.emplace(1);
+    }
+    std::cout << alive << '\n';
+}
+--- expect
+1 0
+--- prompt
+Поля: `alignas(T) std::byte storage_[sizeof(T)]; bool engaged_;`. `ptr()` повертає `T*` на об'єкт у `storage_`.
+
+**А.** Допишіть:
+
+```cpp
+void reset() noexcept {
+    if (________) {
+        ____________________;
+        engaged_ = ________;
+    }
+}
+```
+
+**Б.** Чому деструктор `my_optional<std::string>` не можна залишити неявним (`= default`)?
+--- answer
+А: engaged_; std::destroy_at(ptr()) (або ptr()->~T()); false. Б: неявний деструктор знищує лише масив байтів і bool; про T, створений у буфері placement new, він не знає — деструктор T не викличеться, буфер рядка витече.
+--- explain
+**Чому.** Компілятор бачить у класі лише масив байтів і `bool`. Об'єкт `T`, створений placement new, — справа самого класу: його треба знищити явно, тому деструктор викликає `reset()`.
+
+**Перевірено:** з неявним деструктором після виходу з області видимості лишається 1 живий `T`, з `reset()` у деструкторі — 0: вивід `1 0`.
+
+**Типова помилка:** у Б відповісти лише «бо треба перевірити прапорець». Це правда, але причина в тому, що неявний деструктор взагалі не знає про `T`.
+--- sources
+[Лекція 05, «placement new»], https://en.cppreference.com/w/cpp/memory/destroy_at
+
+=== q252
+topic: my_optional (лаби 3–4)
+lecture: 18, 31
+level: 2
+kind: Опитування лаби 3 · №3 emplace() і виключення
+root: 6
+weight: 1.0
+--- code
+#include <cstddef>
+#include <iostream>
+#include <memory>
+#include <new>
+#include <stdexcept>
+#include <utility>
+static int alive = 0;
+struct Tr {
+    explicit Tr(int x) {
+        if (x < 0) {
+            throw std::runtime_error("bad");
+        }
+        ++alive;
+    }
+    ~Tr() {
+        --alive;
+    }
+};
+template <class T>
+class my_optional {
+    alignas(T) std::byte storage_[sizeof(T)];
+    bool engaged_ = false;
+    T* ptr() {
+        return std::launder(reinterpret_cast<T*>(storage_));
+    }
+public:
+    my_optional() = default;
+    ~my_optional() {
+        if (engaged_) {
+            std::destroy_at(ptr());
+        }
+    }
+    bool has_value() const {
+        return engaged_;
+    }
+    template <class... Args>
+    T& emplace(Args&&... args) {
+        engaged_ = false;
+        ::new (static_cast<void*>(storage_)) T(std::forward<Args>(args)...);
+        engaged_ = true;
+        return *ptr();
+    }
+};
+int main() {
+    {
+        my_optional<Tr> o;
+        o.emplace(1);
+        o.emplace(2);
+        std::cout << alive << ' ';
+        try {
+            o.emplace(-1);
+        } catch (const std::exception&) {
+            std::cout << o.has_value() << ' ' << alive;
+        }
+    }
+    std::cout << ' ' << alive << '\n';
+}
+--- expect
+2 0 2 2
+--- prompt
+Поля: `alignas(T) std::byte storage_[sizeof(T)]; bool engaged_;`; `ptr()` повертає `T*` на об'єкт у буфері.
+
+```cpp
+template <class... Args>
+T& emplace(Args&&... args) {
+    engaged_ = false;                                                       // (1)
+    ::new (static_cast<void*>(storage_)) T(std::forward<Args>(args)...);    // (2)
+    engaged_ = true;                                                        // (3)
+    return *ptr();
+}
+```
+
+**А.** На якому кроці знищується попередній `T`, якщо обгортка не була порожньою?
+
+**Б.** Яке значення `engaged_`, якщо конструктор `T` кинув виключення на кроці (2)?
+
+**В.** Що стається з ресурсами попереднього `T`, наприклад з буфером `std::string`? Чому?
+
+**Г.** Яка мінімальна зміна робить `emplace` коректним?
+--- answer
+А: ні на якому — попередній T не знищується взагалі. Б: false. В: витік: крок (1) лише змінює прапорець, деструктор старого T не викликається, а крок (2) конструює новий об'єкт поверх старого. Г: замінити крок (1) на reset();.
+--- explain
+**Чому.** Прапорець і вміст буфера після виключення узгоджені: прапорець `false`, і живого `T` у буфері справді немає. Але старий `T` просто покинуто без деструктора. Після виправлення `reset()` знищує старий `T`, а `engaged_ = true` стоїть **після** успішного конструювання. Це базова гарантія: після виключення обгортка порожня.
+
+**Перевірено:** після двох `emplace` живих `T` — 2 замість 1; після виключення прапорець `0`, живих досі 2, і навіть після знищення обгортки 2 лишаються не знищеними: вивід `2 0 2 2`.
+
+**Типова помилка:** у А відповісти «на кроці (1)» — присвоєння `bool` нічого не знищує.
+--- sources
+[Лекція 18, «Гарантії щодо виключень»], [Лекція 31, «Зміна вмісту std::optional»], https://en.cppreference.com/w/cpp/utility/optional/emplace
+
+=== q253
+topic: my_optional (лаби 3–4)
+lecture: 29, 13
+level: 2
+kind: Опитування лаби 3 · №4 переміщення та самоприсвоєння
+root: 3
+weight: 1.0
+--- code
+#include <cstddef>
+#include <iostream>
+#include <memory>
+#include <new>
+#include <optional>
+#include <string>
+#include <utility>
+template <class T>
+class my_optional {
+    alignas(T) std::byte storage_[sizeof(T)];
+    bool engaged_ = false;
+    T* ptr() {
+        return std::launder(reinterpret_cast<T*>(storage_));
+    }
+    const T* ptr() const {
+        return std::launder(reinterpret_cast<const T*>(storage_));
+    }
+public:
+    my_optional() = default;
+    my_optional(const my_optional&) = delete;
+    ~my_optional() {
+        reset();
+    }
+    bool has_value() const {
+        return engaged_;
+    }
+    void reset() noexcept {
+        if (engaged_) {
+            std::destroy_at(ptr());
+            engaged_ = false;
+        }
+    }
+    void emplace(const T& v) {
+        reset();
+        ::new (static_cast<void*>(storage_)) T(v);
+        engaged_ = true;
+    }
+    my_optional& operator=(const my_optional& rhs) {
+        reset();
+        if (rhs.engaged_) {
+            ::new (static_cast<void*>(storage_)) T(*rhs.ptr());
+            engaged_ = true;
+        }
+        return *this;
+    }
+};
+using S = std::optional<std::string>;
+int main() {
+    S d1;
+    S s1;
+    d1 = std::move(s1);
+    S d2;
+    S s2 = "ab";
+    d2 = std::move(s2);
+    S d3 = "cd";
+    S s3;
+    d3 = std::move(s3);
+    S d4 = "ef";
+    S s4 = "gh";
+    d4 = std::move(s4);
+    std::cout << s1.has_value() << s2.has_value() << s3.has_value() << s4.has_value() << ' ';
+    std::cout << d1.has_value() << d2.has_value() << d3.has_value() << d4.has_value() << ' ';
+    S a = "hello";
+    auto b = std::move(a);
+    std::cout << a.has_value() << ' ';
+    my_optional<int> m;
+    m.emplace(7);
+    my_optional<int>& alias = m;
+    m = alias;
+    std::cout << m.has_value() << '\n';
+}
+--- expect
+0101 0101 1 0
+--- prompt
+**А.** Для `dst = std::move(src);` (семантика `std::optional`) вкажіть дію над `T` у `dst` і чи має `src` значення після операції.
+
+| `dst` | `src` | Дія над `T` у `dst` | `src.has_value()` після |
+|---|---|---|---|
+| порожній | порожній | | |
+| порожній | має значення | | |
+| має значення | порожній | | |
+| має значення | має значення | | |
+
+**Б.** Чому дорівнює `a.has_value()` після цих рядків? Коротко чому.
+
+```cpp
+std::optional<std::string> a = "hello";
+auto b = std::move(a);
+```
+
+**В.** Копіювальне присвоєння `my_optional` реалізовано так:
+
+```cpp
+my_optional& operator=(const my_optional& rhs) {
+    reset();
+    if (rhs.engaged_) {
+        ::new (static_cast<void*>(storage_)) T(*rhs.ptr());
+        engaged_ = true;
+    }
+    return *this;
+}
+```
+
+Що матиме `a` (у ньому було `7`) після `a = a;`?
+
+**Г.** Запропонуйте виправлення для **В**.
+--- answer
+А: без дій / ні; конструювання переміщенням / так; знищення (reset) / ні; присвоєння переміщенням T::operator=(T&&) / так. Б: true — переміщення optional переміщує значення, але не робить джерело порожнім; у a лишається рядок у дійсному, але невизначеному стані. В: a стає порожнім (значення втрачено, UB немає). Г: на початку if (this == &rhs) { return *this; } або розібрати чотири стани й для «обидва мають значення» викликати *ptr() = *rhs.ptr();.
+--- explain
+**Чому (В).** `reset()` знищує значення, після цього `rhs.engaged_` (це той самий об'єкт) уже `false`, і нове значення не створюється.
+
+**Перевірено:** у таблиці `src.has_value()` — `0101`, `dst.has_value()` — `0101`; для Б `1`; для В `0`.
+
+**Типова помилка:** вважати, що після `std::move` джерело-`optional` порожнє.
+--- sources
+[Лекція 29, «std::move()»], [Лекція 13, «Варіант операції присвоєння»], https://en.cppreference.com/w/cpp/utility/optional/operator%3D
+
+=== q254
+topic: my_optional (лаби 3–4)
+lecture: 31
+level: 2
+kind: Опитування лаби 3 · №5 доступ до значення
+root: 9
+weight: 0.5
+--- code
+#include <iostream>
+#include <optional>
+#include <type_traits>
+int main() {
+    std::optional<int> o = 0;
+    int r = o ? *o + 5 : o.value_or(9);
+    const std::optional<int> co = 1;
+    std::optional<int> mo = 2;
+    static_assert(std::is_same_v<decltype(*co), const int&>);
+    static_assert(std::is_same_v<decltype(mo.operator->()), int*>);
+    std::cout << r << '\n';
+}
+--- expect
+5
+--- prompt
+**А.** Вкажіть типи результатів (семантика `std::optional<T>`):
+
+```cpp
+[          ] operator*() const&;
+[          ] operator->();
+```
+
+**Б.**
+
+```cpp
+std::optional<int> o = 0;
+int r = o ? *o + 5 : o.value_or(9);
+```
+
+Чому дорівнює `r`? Чи обчислюється `o.value_or(9)`?
+--- answer
+А: const T&; T*. Б: r = 5; o.value_or(9) не обчислюється.
+--- explain
+**Чому.** `const`-версія доступу не дає змінити значення, тому повертає `const T&`; неконстантний `operator->` — `T*`. Умова `o ?` перевіряє **наявність** значення, а не саме значення. `o` містить 0, отже має значення, і обчислюється лише гілка `*o + 5`. Оператор `?:` обчислює рівно одну гілку.
+
+**Перевірено:** вивід `5`; типи підтверджено `static_assert` для `std::optional<int>`.
+
+**Типова помилка:** прочитати `o ?` як «чи `*o` не нуль» і отримати 9.
+--- sources
+[Лекція 31, «Зміна вмісту std::optional»], https://en.cppreference.com/w/cpp/utility/optional/operator*
+
+=== q255
+topic: my_optional (лаби 3–4)
+lecture: 13, 16
+level: 2
+kind: Опитування лаби 3 · №6 swap() і цілісність об'єктів
+root: 16
+weight: 0.5
+--- code
+#include <iostream>
+#include <optional>
+#include <string>
+#include <type_traits>
+struct Tr {
+    int v;
+    explicit Tr(int x) : v(x) {
+    }
+    Tr(const Tr& o) : v(o.v) {
+    }
+    Tr(Tr&& o) noexcept : v(o.v) {
+        std::cout << "[move]";
+    }
+    Tr& operator=(const Tr&) = default;
+    Tr& operator=(Tr&&) = default;
+};
+int main() {
+    std::optional<Tr> a;
+    a.emplace(4);
+    std::optional<Tr> b;
+    a.swap(b);
+    std::cout << ' ' << a.has_value() << ' ' << b.has_value() << ' ' << b->v << ' ';
+    std::cout << std::is_trivially_copyable_v<std::string> << '\n';
+}
+--- expect
+[move] 0 1 4 0
+--- prompt
+**А.** `a` типу `std::optional<Tr>` містить `Tr(4)`, `b` порожній. Що містять `a` і `b` після `a.swap(b);`? Скільки разів викликано конструктор переміщення `Tr`?
+
+**Б.** Чи можна для `T = std::string` реалізувати `my_optional::swap` побайтовим обміном буферів `storage_` (`std::memcpy` через тимчасовий масив)? Чому?
+--- answer
+А: a — порожній, b — Tr(4); конструктор переміщення викликано 1 раз. Б: ні — std::string не є тривіально копійовним: memcpy не починає й не завершує час життя об'єктів, а реалізація рядка може зберігати вказівник на власний внутрішній буфер (у libstdc++ так і є для коротких рядків), який після обміну вказував би в чужий об'єкт.
+--- explain
+**Чому (А).** Якщо значення має лише один, `swap` конструює значення в порожньому переміщенням і знищує його в джерелі.
+
+**Перевірено:** під час `swap` надруковано рівно один `[move]`, після нього `a` порожній, `b->v == 4`; `std::is_trivially_copyable_v<std::string>` — `0`.
+
+**Типова помилка:** «можна, бо байти просто міняються місцями».
+--- sources
+[Лекція 13, «swap»], [Лекція 16, «Час життя об’єктів»], https://en.cppreference.com/w/cpp/utility/optional/swap, https://en.cppreference.com/w/cpp/types/is_trivially_copyable
+
+=== q256
+topic: my_optional (лаби 3–4)
+lecture: 31
+level: 2
+kind: Опитування лаби 3 · №7 порівняння і and_then()
+root: 10
+weight: 0.5
+std: c++23
+--- code
+#include <iostream>
+#include <optional>
+int main() {
+    std::optional<int> c;
+    std::optional<int> d = 0;
+    std::cout << (c == d) << ' ' << (c < d) << ' ';
+    int calls = 0;
+    auto f = [&calls](int x) -> std::optional<int> {
+        ++calls;
+        if (x > 10) {
+            return std::nullopt;
+        }
+        return x * 3;
+    };
+    std::optional<int> e = 4;
+    auto r = e.and_then(f).and_then(f).and_then(f);
+    std::cout << calls << ' ' << r.has_value() << '\n';
+}
+--- expect
+0 1 2 0
+--- prompt
+**А.**
+
+```cpp
+std::optional<int> c;
+std::optional<int> d = 0;
+```
+
+Чому дорівнюють `c == d` і `c < d`? Коротко чому.
+
+**Б.** `and_then` має семантику `std::optional::and_then` (C++23).
+
+```cpp
+int calls = 0;
+auto f = [&calls](int x) -> std::optional<int> {
+    ++calls;
+    if (x > 10) {
+        return std::nullopt;
+    }
+    return x * 3;
+};
+std::optional<int> e = 4;
+auto r = e.and_then(f).and_then(f).and_then(f);
+```
+
+Скільки разів викликано `f`? Що містить `r`?
+--- answer
+А: c == d — false, c < d — true: порожній не дорівнює непорожньому, навіть якщо там 0, і менший за будь-який непорожній. Б: 2 виклики, r порожній.
+--- explain
+**Чому (Б).** `f(4)` повертає 12, `f(12)` — `nullopt`, бо 12 > 10. Третій `and_then` викликано на порожньому `optional`, тому він не викликає `f` і повертає порожній.
+
+**Перевірено:** вивід `0 1 2 0` (C++23).
+
+**Типова помилка:** рахувати 3 виклики.
+--- sources
+[Лекція 31, «Зміна вмісту std::optional»], https://en.cppreference.com/w/cpp/utility/optional/operator_cmp, https://en.cppreference.com/w/cpp/utility/optional/and_then
+
+=== q257
+topic: my_optional (лаби 3–4)
+lecture: 5, 16
+level: 2
+kind: Опитування лаби 3 · №8 розмір і std::launder
+root: 38
+weight: 0.5
+--- code
+#include <cstddef>
+#include <iostream>
+template <class T>
+struct my_optional {
+    alignas(T) std::byte storage_[sizeof(T)];
+    bool engaged_;
+};
+int main() {
+    std::cout << sizeof(my_optional<double>) << ' ' << sizeof(my_optional<char>) << '\n';
+}
+--- expect
+16 2
+--- prompt
+Поля: `alignas(T) std::byte storage_[sizeof(T)]; bool engaged_;`.
+
+**А.** Платформа x86-64 Linux. Чому дорівнюють `sizeof(my_optional<double>)` і `sizeof(my_optional<char>)`?
+
+**Б.** Чи створює `std::launder(reinterpret_cast<T*>(storage_))` об'єкт `T` у буфері? Коротко поясніть, що робить цей вираз.
+--- answer
+А: 16 і 2. Б: ні — об'єкт створює лише placement new або construct_at; launder повертає придатний вказівник на об'єкт, що вже живе за цією адресою.
+--- explain
+**Чому (А).** Для `double`: буфер 8 байтів і `bool` 1 байт; вирівнювання класу — 8, тому розмір округлюється до 16. Для `char` вирівнювання 1: 1 + 1 = 2. Формула `sizeof(T) + 1` правильна лише при `alignof(T) == 1`.
+
+**Перевірено:** вивід `16 2`.
+
+**Типова помилка:** у А писати 9, у Б — «так, створює».
+--- sources
+[Лекція 05, «Вираз new та оператор new»], [Лекція 16, «std::launder() – C++17»], https://en.cppreference.com/w/cpp/language/object#Alignment, https://en.cppreference.com/w/cpp/utility/launder
+
+=== q258
+topic: my_vector / my_array (лаби 5–6, 8–9)
+lecture: 21, 5
+level: 2
+kind: Опитування лаби 4 · №1 інваріанти й живі елементи
+root: 28
+weight: 0.5
+--- code
+#include <cstddef>
+#include <iostream>
+#include <memory>
+#include <new>
+static int alive = 0;
+struct NoDef {
+    explicit NoDef(int) {
+        ++alive;
+    }
+    ~NoDef() {
+        --alive;
+    }
+};
+int main() {
+    std::size_t capacity = 8;
+    NoDef* data = static_cast<NoDef*>(::operator new(capacity * sizeof(NoDef)));
+    std::size_t size = 0;
+    for (int i = 0; i < 3; ++i) {
+        std::construct_at(data + size, i);
+        ++size;
+    }
+    std::cout << size << ' ' << capacity << ' ' << alive << ' ';
+    std::destroy_n(data, size);
+    ::operator delete(data);
+    std::cout << alive << '\n';
+}
+--- expect
+3 8 3 0
+--- cases
+err|NoDef* p = new NoDef[8];
+--- prompt
+Поля класу: `T* data_; std::size_t size_; std::size_t capacity_;`. `T` не має конструктора за замовчуванням. Зараз `size_ == 3`, `capacity_ == 8`.
+
+**А.** Скільки живих об'єктів `T` у сховищі?
+
+**Б.** Чому `reserve(8)` не можна реалізувати як `data_ = new T[8];`? Назвіть дві причини.
+--- answer
+А: 3. Б: (1) new T[8] викликає T() для кожного елемента, а його немає — не скомпілюється; (2) навіть із T() він створив би 8 живих об'єктів, а резерв — сира пам'ять без об'єктів: push_back мав би присвоювати замість конструювати, а деструкторів було б більше, ніж елементів.
+--- explain
+**Чому.** `reserve` має лише виділити пам'ять (`::operator new` чи `std::allocator<T>::allocate`). Об'єкти з'являються в ній під час `push_back`/`emplace_back`, і живі тільки `data_[0..size_)`.
+
+**Перевірено:** у сирій пам'яті на 8 місць сконструйовано 3 об'єкти — живих рівно 3, після `destroy_n` — 0. `new NoDef[8]` GCC і Clang відхиляють.
+
+**Типова помилка:** у Б назвати лише «неефективно».
+--- sources
+[Лекція 21, «capacity — 1»], [Лекція 05, «Вираз new та оператор new»], https://en.cppreference.com/w/cpp/container/vector/reserve
+
+=== q259
+topic: my_vector / my_array (лаби 5–6, 8–9)
+lecture: 21
+level: 2
+kind: Опитування лаби 4 · №2 розмір, резерв і знищення
+root: 35
+weight: 0.5
+--- code
+#include <iostream>
+#include <vector>
+static int dtors = 0;
+struct T {
+    int v;
+    T() : v(0) {
+    }
+    T(int x) : v(x) {
+    }
+    T(const T&) = default;
+    T(T&&) = default;
+    T& operator=(const T&) = default;
+    T& operator=(T&&) = default;
+    ~T() {
+        ++dtors;
+    }
+};
+int main() {
+    std::vector<T> v;
+    v.reserve(10);
+    v.emplace_back(1);
+    v.emplace_back(2);
+    v.emplace_back(3);
+    v.emplace_back(4);
+    v.resize(6);
+    std::cout << v.size() << ' ';
+    int d0 = dtors;
+    v.resize(2);
+    v.erase(v.begin());
+    std::cout << v.size() << ' ' << dtors - d0 << ' ' << v.capacity() << '\n';
+}
+--- expect
+6 1 5 10
+--- prompt
+`T` має `T()` і `T(int)`, підтримує копіювання й переміщення; деструктор не кидає. Виключень немає.
+
+```cpp
+std::vector<T> v;
+v.reserve(10);
+v.emplace_back(1);
+v.emplace_back(2);
+v.emplace_back(3);
+v.emplace_back(4);
+v.resize(6);
+v.resize(2);
+v.erase(v.begin());
+```
+
+**А.** Чому дорівнює `size()` після `resize(6)` і після `erase`?
+
+**Б.** Скільки об'єктів `T` знищили `resize(2)` і `erase` разом? Чому дорівнює `capacity()` наприкінці?
+--- answer
+А: 6 і 1. Б: 5 знищень; capacity() = 10.
+--- explain
+**Чому.** `resize(6)` дописує два `T()` до чотирьох наявних. `resize(2)` знищує 4 останні. `erase(begin())` для двох елементів присвоює переміщенням `v[0] = std::move(v[1])` і знищує останній — ще 1. Жодна з цих операцій не зменшує місткість.
+
+**Перевірено:** вивід `6 1 5 10`.
+
+**Типова помилка:** не рахувати знищення в `erase` або думати, що `resize` до меншого розміру звільняє пам'ять.
+--- sources
+[Лекція 21, «capacity — 1»], [Лекція 21, «Модифікація вектора — 1»], https://en.cppreference.com/w/cpp/container/vector/resize, https://en.cppreference.com/w/cpp/container/vector/erase
+
+=== q260
+topic: my_vector / my_array (лаби 5–6, 8–9)
+lecture: 18, 21
+level: 2
+kind: Опитування лаби 4 · №3 реалокація й відкат за виключення
+root: 28
+weight: 1.0
+--- code
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+static int copies = 0;
+static int moves = 0;
+static int ctors = 0;
+static int dtors = 0;
+static int throw_on_copy = -1;
+struct T {
+    int v;
+    T(int x) : v(x) {
+        ++ctors;
+    }
+    T(const T& o) : v(o.v) {
+        if (copies + 1 == throw_on_copy) {
+            throw std::runtime_error("copy");
+        }
+        ++copies;
+        ++ctors;
+    }
+    T(T&& o) : v(o.v) {
+        ++moves;
+        ++ctors;
+    }
+    T& operator=(const T&) = default;
+    T& operator=(T&&) = default;
+    ~T() {
+        ++dtors;
+    }
+};
+int main() {
+    std::vector<T> v;
+    v.reserve(5);
+    for (int i = 1; i <= 5; ++i) {
+        v.emplace_back(i * 10);
+    }
+    const T* old = v.data();
+    copies = 0;
+    moves = 0;
+    throw_on_copy = 3;
+    int c0 = ctors;
+    int d0 = dtors;
+    try {
+        v.reserve(20);
+    } catch (const std::exception&) {
+        std::cout << copies << ' ' << moves << ' ' << ctors - c0 << ' ' << dtors - d0 << ' ';
+        std::cout << v.size() << ' ' << v.capacity() << ' ' << (v.data() == old) << ' ' << v[2].v << '\n';
+    }
+    throw_on_copy = -1;
+}
+--- expect
+2 0 2 2 5 5 1 30
+--- prompt
+У векторі 5 живих `T`, `size() == capacity() == 5`. Викликано `reserve(20)`. Конструктор переміщення `T` **не** `noexcept`, конструктор копіювання доступний. Під час перенесення в новий буфер третій об'єкт кидає виключення; два перші вже сконструйовані.
+
+**А.** Яким конструктором `std::vector` переносить елементи — копіювання чи переміщення? Чому?
+
+**Б.** Що саме треба знищити під час відкату?
+
+**В.** Яку пам'ять звільнити, а яку залишити?
+
+**Г.** Чому дорівнюють `size()`, `capacity()` і вміст вектора після того, як виключення вийшло з `reserve`? Як називається така гарантія?
+--- answer
+А: копіюванням — переміщення може кинути посередині, а переміщені оригінали вже не відновити; std::move_if_noexcept обирає копію. Б: 2 об'єкти, уже сконструйовані в новому буфері. В: звільнити новий буфер, старий не чіпати. Г: size() = 5, capacity() = 5, ті самі елементи на тих самих адресах — строга гарантія.
+--- explain
+**Чому.** Старий буфер — єдине місце, де лежать оригінали. Звільнити його можна лише після того, як усі елементи успішно перенесено.
+
+**Перевірено:** вивід `2 0 2 2 5 5 1 30`: дві копії, жодного переміщення, обидва нові об'єкти знищено, розмір, місткість і буфер не змінилися.
+
+**Типова помилка:** у В сказати «звільнити старий» — тоді вектор втратить дані.
+--- sources
+[Лекція 18, «Гарантії щодо виключень»], [Лекція 21, «capacity — 1»], https://en.cppreference.com/w/cpp/utility/move_if_noexcept
+
+=== q261
+topic: my_vector / my_array (лаби 5–6, 8–9)
+lecture: 21, 18
+level: 2
+kind: Опитування лаби 4 · №4 push_back власного елемента
+root: 28
+weight: 1.0
+--- code
+#include <iostream>
+#include <string>
+#include <vector>
+int main() {
+    std::vector<std::string> w{"aa", "bb", "cc"};
+    std::cout << w.capacity() << ' ';
+    w.push_back(w[0]);
+    for (const auto& s : w) {
+        std::cout << s << ' ';
+    }
+    std::cout << '\n';
+}
+--- expect
+3 aa bb cc aa
+--- prompt
+```cpp
+void push_back(const T& value) {
+    if (size_ == capacity_) {
+        reallocate(2 * capacity_);                           // (1)
+    }
+    ::new (static_cast<void*>(data_ + size_)) T(value);      // (2)
+    ++size_;
+}
+```
+
+`reallocate` переносить елементи в новий буфер, знищує старі об'єкти і звільняє старий буфер.
+
+**А.** Що міститиме `std::vector<std::string> w{"aa", "bb", "cc"};` після `w.push_back(w[0]);`? Місткість до виклику — 3.
+
+**Б.** `my_vector<std::string> v` містить `"aa"`, `"bb"`, `size_ == capacity_ == 2`. Виконується `v.push_back(v[0]);`. На що посилається `value` на кроці (2)?
+
+**В.** Чому це небезпечно?
+
+**Г.** Запропонуйте безпечну реалізацію (достатньо однієї зміни).
+--- answer
+А: aa bb cc aa (стандарт вимагає, щоб це працювало). Б: на data_[0] старого буфера — об'єкт уже знищено, а пам'ять звільнено на кроці (1). В: копіювання на кроці (2) читає знищений об'єкт у звільненій пам'яті — невизначена поведінка. Г: спершу сконструювати новий елемент у новому буфері з value, потім переносити старі; або на початку зробити T tmp(value); і конструювати з tmp.
+--- explain
+**Чому.** `value` — посилання, а не копія. Поки `reallocate` не завершився, воно вказує в старий буфер; після нього — у звільнену пам'ять.
+
+**Перевірено:** `std::vector` дає `3 aa bb cc aa`. Окремо модель `my_vector` з наведеним `push_back` під ASan: `heap-use-after-free` (GCC 16).
+
+**Типова помилка:** у Б відповісти «на новий елемент» або «на копію».
+--- sources
+[Лекція 21, «capacity — 1»], [Лекція 18, «Гарантії щодо виключень»], https://en.cppreference.com/w/cpp/container/vector/push_back
+
+=== q262
+topic: my_vector / my_array (лаби 5–6, 8–9)
+lecture: 29
+level: 2
+kind: Опитування лаби 4 · №5 переміщення, що не змінює джерело
+root: 28
+weight: 0.5
+--- code
+#include <cstddef>
+#include <iostream>
+#include <utility>
+struct my_vector {
+    int* data_ = nullptr;
+    std::size_t size_ = 0;
+    std::size_t capacity_ = 0;
+    my_vector() = default;
+    my_vector(my_vector&& rhs) noexcept
+        : data_(rhs.data_), size_(rhs.size_), capacity_(rhs.capacity_) {
+        rhs.data_ = nullptr;
+        rhs.size_ = 0;
+        rhs.capacity_ = 0;
+    }
+    ~my_vector() {
+        delete[] data_;
+    }
+    void push_back(int x) {
+        int* nd = new int[capacity_ + 1];
+        for (std::size_t i = 0; i < size_; ++i) {
+            nd[i] = data_[i];
+        }
+        nd[size_] = x;
+        delete[] data_;
+        data_ = nd;
+        ++size_;
+        ++capacity_;
+    }
+};
+int main() {
+    my_vector a;
+    a.push_back(1);
+    my_vector b(std::move(a));
+    std::cout << (a.data_ == nullptr) << a.size_ << a.capacity_ << ' ' << b.size_ << '\n';
+}
+--- expect
+100 1
+--- prompt
+```cpp
+my_vector(my_vector&& rhs) noexcept
+    : data_(rhs.data_), size_(rhs.size_), capacity_(rhs.capacity_) {
+}
+```
+
+**А.** Що станеться наприкінці блоку?
+
+```cpp
+{
+    my_vector<int> a;
+    a.push_back(1);
+    my_vector<int> b(std::move(a));
+}
+```
+
+**Б.** Який стан має бути в `rhs` після переміщення: чому дорівнюють `rhs.data_`, `rhs.size_`, `rhs.capacity_`?
+--- answer
+А: a і b вказують на один буфер; обидва деструктори знищать той самий елемент і звільнять ту саму пам'ять — подвійне звільнення, невизначена поведінка. Б: nullptr, 0, 0.
+--- explain
+**Чому.** Переміщення передає володіння буфером. Джерело ще буде знищене, тому має перестати ним володіти.
+
+**Перевірено:** з обнуленням вивід `100 1` і помилок немає. Без обнулення ASan повідомляє `attempting double-free` (GCC 16).
+
+**Типова помилка:** «нічого не станеться, бо `a` вже переміщений».
+--- sources
+[Лекція 29, «Реалізація переміщення»], https://en.cppreference.com/w/cpp/utility/exchange
+
+=== q263
+topic: my_vector / my_array (лаби 5–6, 8–9)
+lecture: 21
+level: 2
+kind: Опитування лаби 4 · №6 insert і erase
+root: 35
+weight: 0.5
+--- code
+#include <iostream>
+#include <vector>
+static int dtors = 0;
+struct T {
+    int v = 0;
+    T() = default;
+    T(const T&) = default;
+    T(T&&) = default;
+    T& operator=(const T&) = default;
+    T& operator=(T&&) = default;
+    ~T() {
+        ++dtors;
+    }
+};
+int main() {
+    std::vector<int> v{10, 20, 30, 40};
+    auto it = v.erase(v.begin() + 1);
+    std::cout << *it << ' ';
+    it = v.insert(it + 1, 7);
+    for (int x : v) {
+        std::cout << x << ' ';
+    }
+    std::cout << *it << ' ';
+    std::vector<T> w(4);
+    int d0 = dtors;
+    w.erase(w.begin() + 1);
+    std::cout << dtors - d0 << '\n';
+}
+--- expect
+30 10 30 7 40 7 1
+--- prompt
+```cpp
+std::vector<int> v{10, 20, 30, 40};
+auto it = v.erase(v.begin() + 1);
+it = v.insert(it + 1, 7);
+```
+
+**А.** Чому дорівнює `*it` одразу після `erase`? Що міститиме `v` наприкінці і чому дорівнюватиме `*it`?
+
+**Б.** `my_vector::erase` видаляє один елемент із середини вектора з 4 елементів: зсуває хвіст присвоєннями і зменшує `size_`. Скільки деструкторів `T` має викликатися і для якого об'єкта?
+--- answer
+А: 30; v = 10 30 7 40; *it = 7. Б: один — для останнього елемента: після зсуву присвоєннями його вміст уже переміщено в попередню позицію, а об'єкта за межами нового size_ не повинно існувати.
+--- explain
+**Чому.** `erase` повертає ітератор на елемент, що став на місце видаленого, а `insert` — на вставлений. Видаленому елементу присвоюють наступний, його не знищують.
+
+**Перевірено:** вивід `30 10 30 7 40 7 1`: останнє число — кількість деструкторів під час `erase` одного з 4 елементів.
+
+**Типова помилка:** у Б «деструктор видаленого елемента».
+--- sources
+[Лекція 21, «erase»], [Лекція 21, «insert»], https://en.cppreference.com/w/cpp/container/vector/erase, https://en.cppreference.com/w/cpp/container/vector/insert
+
+=== q264
+topic: my_vector / my_array (лаби 5–6, 8–9)
+lecture: 21
+level: 2
+kind: Опитування лаби 4 · №7 дійсність ітераторів
+root: 36
+weight: 0.5
+--- code
+#include <iostream>
+#include <vector>
+int main() {
+    std::vector<int> v;
+    v.reserve(8);
+    v.push_back(1);
+    v.push_back(2);
+    v.push_back(3);
+    const int* before = v.data();
+    auto first = v.begin();
+    v.insert(v.begin() + 1, 9);
+    std::cout << (v.data() == before) << ' ' << *first << ' ' << v.size() << '\n';
+}
+--- expect
+1 1 4
+--- prompt
+```cpp
+std::vector<int> v;
+v.reserve(8);
+v.push_back(1);
+v.push_back(2);
+v.push_back(3);
+auto first = v.begin();
+auto mid = v.begin() + 2;
+auto past = v.end();
+v.insert(v.begin() + 1, 9);
+```
+
+**А.** Чи дійсні після `insert` ітератори `first` і `mid`?
+
+**Б.** Чи дійсний `past`? Коротко чому.
+--- answer
+А: first — так (до місця вставки, реалокації немає); mid — ні (на місці вставки або після неї). Б: ні — без реалокації дійсні лише ітератори до місця вставки, а end() зсувається на один елемент.
+--- explain
+**Чому.** Вставка без реалокації зсуває всі елементи від місця вставки на одну позицію. Ітератори на них і `end()` більше не вказують туди, куди вказували.
+
+**Перевірено:** буфер не переїхав, `*first` — 1 (вивід `1 1 4`). У налагоджувальному режимі libstdc++ (`-D_GLIBCXX_DEBUG`) розіменування `mid` і порівняння `past == v.end()` завершуються помилкою «singular iterator».
+
+**Типова помилка:** «усі дійсні, бо реалокації не було».
+--- sources
+[Лекція 21, «Інвалідація ітераторів»], [Лекція 21, «insert»], https://en.cppreference.com/w/cpp/container#Iterator_invalidation
+
+=== q265
+topic: my_vector / my_array (лаби 5–6, 8–9)
+lecture: 21, 22
+level: 2
+kind: Опитування лаби 4 · №8 сумісність зі STL і змістовні тести
+root: 37
+weight: 0.5
+--- code
+#include <algorithm>
+#include <cstddef>
+#include <iostream>
+#include <iterator>
+#include <vector>
+struct my_vector {
+    using value_type = int;
+    std::vector<int> impl;
+    void push_back(const int& x) {
+        impl.push_back(x);
+    }
+};
+struct NoVT {
+    void push_back(const int&) {
+    }
+};
+int main() {
+    std::vector<int> src{1, 2, 3};
+    my_vector mv;
+    std::copy(src.begin(), src.end(), std::back_inserter(mv));
+    std::cout << mv.impl.size() << '\n';
+}
+--- expect
+3
+--- cases
+err|std::vector<int> s{1};\nNoVT n;\nstd::copy(s.begin(), s.end(), std::back_inserter(n));
+--- prompt
+**А.** Що має бути в класі `my_vector`, щоб компілювався рядок нижче? Назвіть два члени.
+
+```cpp
+std::copy(src.begin(), src.end(), std::back_inserter(mv));
+```
+
+**Б.** Чому тестів `my_vector<int>` недостатньо? Що має рахувати або вміти тестовий тип елемента?
+--- answer
+А: метод push_back(const T&) (бажано й push_back(T&&)) і тип-член value_type. Б: int не має деструктора й ресурсів, тож тест не помітить забутого чи подвійного знищення і зайвих копій; тестовий тип має рахувати живі об'єкти (наприкінці 0), копії й переміщення і вміти кинути виключення на N-му копіюванні.
+--- explain
+**Чому.** `back_insert_iterator` викликає `push_back` контейнера і використовує його `value_type` у своїх оголошеннях.
+
+**Перевірено:** з `value_type` і `push_back` `std::copy` дає 3 елементи; клас лише з `push_back` без `value_type` GCC і Clang відхиляють.
+
+**Типова помилка:** у А назвати лише `push_back`.
+--- sources
+[Лекція 21, «Генератори ітераторів — 1»], [Лекція 22, «<iterator> — допоміжні засоби роботи з ітераторами»], https://en.cppreference.com/w/cpp/iterator/back_insert_iterator

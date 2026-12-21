@@ -151,4 +151,6 @@ const outDir = path.join(root, 'docs');
 fs.mkdirSync(outDir, {recursive: true});
 fs.writeFileSync(path.join(outDir, 'index.html'), doc);
 fs.writeFileSync(path.join(outDir, '.nojekyll'), '');
+// Окрема сторінка з автоперевіркою опитувань до лаб.
+fs.copyFileSync(path.join(root, 'site', 'opytuvannya.html'), path.join(outDir, 'opytuvannya.html'));
 console.log(`docs/index.html: ${questions.length} питань, ${spec.length} розділів правил, ${roots.length} коренів, ${tests.length} тестів, ${(doc.length / 1024).toFixed(0)} КБ`);
